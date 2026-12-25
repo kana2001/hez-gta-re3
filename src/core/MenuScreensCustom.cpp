@@ -7,6 +7,9 @@
 #else
 #pragma comment( lib, "Xinput.lib" )
 #endif
+#if defined(_WIN32) && (defined(RW_D3D9) || defined(RWLIBS))
+#include "win_gamepad.h"
+#endif
 #endif
 #include "platform.h"
 #include "crossplatform.h"
@@ -405,6 +408,7 @@ wchar* DetectJoystickDraw(bool* disabled, bool userHovering) {
 	int found = -1;
 	XINPUT_STATE xstate;
 	memset(&xstate, 0, sizeof(XINPUT_STATE));
+	const char *dinputName = nullptr;
 	if (userHovering) {
 		for (int i = 0; i <= 3; i++) {
 			if (XInputGetState(i, &xstate) == ERROR_SUCCESS) {
@@ -428,9 +432,23 @@ wchar* DetectJoystickDraw(bool* disabled, bool userHovering) {
 			CPad::XInputJoy1 = found;
 			cachedButtonNum = 0; // fake too, because xinput bypass CControllerConfig
 		}
+#if defined(_WIN32) && (defined(RW_D3D9) || defined(RWLIBS))
+		if (found == -1)
+			dinputName = WinGamepad_DetectActive();
+#endif
 	}
-	sprintf(gSelectedJoystickName, "%d", CPad::XInputJoy1); // fake, on xinput we only store gamepad ids(thanks MS) so this is a temp variable to be used below
-	if (CPad::XInputJoy1 == -1)
+	bool xinputConnected = (CPad::XInputJoy1 != -1 && XInputGetState(CPad::XInputJoy1, &xstate) == ERROR_SUCCESS);
+#if defined(_WIN32) && (defined(RW_D3D9) || defined(RWLIBS))
+	if (!dinputName && !xinputConnected)
+		dinputName = WinGamepad_GetName(0);
+#endif
+	if (dinputName) {
+		strncpy(gSelectedJoystickName, dinputName, sizeof(gSelectedJoystickName) - 1);
+		gSelectedJoystickName[sizeof(gSelectedJoystickName) - 1] = '\0';
+	} else {
+		sprintf(gSelectedJoystickName, "%d", CPad::XInputJoy1); // fake, on xinput we only store gamepad ids(thanks MS) so this is a temp variable to be used below
+	}
+	if (!dinputName && CPad::XInputJoy1 == -1)
 #endif
 		AsciiToUnicode("Not found", selectedJoystickUnicode);
 	else

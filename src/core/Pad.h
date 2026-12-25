@@ -312,7 +312,7 @@ public:
 #ifdef XINPUT
 	static int XInputJoy1;
 	static int XInputJoy2;
-	void AffectFromXinput(uint32 pad);
+	bool AffectFromXinput(uint32 pad);
 #endif
 
 	// mouse

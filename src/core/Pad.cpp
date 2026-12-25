@@ -9,6 +9,9 @@
 #else
 #pragma comment( lib, "Xinput.lib" )
 #endif
+#if defined(_WIN32) && (defined(RW_D3D9) || defined(RWLIBS))
+#include "win_gamepad.h"
+#endif
 #endif
 
 #include "Pad.h"
@@ -1127,11 +1130,11 @@ void CPad::AffectFromStandardPad(const CStandardPadState &pad)
 #ifdef XINPUT
 int CPad::XInputJoy1 = 0;
 int CPad::XInputJoy2 = 1;
-void CPad::AffectFromXinput(uint32 pad)
+bool CPad::AffectFromXinput(uint32 pad)
 {
 	pad = pad == 0 ? XInputJoy1 : XInputJoy2;
 	if (pad == -1) // LoadINIControllerSettings can set it to -1
-		return;
+		return false;
 
 	XINPUT_STATE xstate;
 	memset(&xstate, 0, sizeof(XINPUT_STATE));
@@ -1178,7 +1181,9 @@ void CPad::AffectFromXinput(uint32 pad)
 		VibrationState.wRightMotorSpeed = iRightMotor;
 
 		XInputSetState(pad, &VibrationState);
+		return true;
 	}
+	return false;
 }
 #endif
 
@@ -1188,8 +1193,14 @@ void CPad::UpdatePads(void)
 
 	GetPad(0)->UpdateMouseForLogicalFrame();
 #ifdef XINPUT
-	GetPad(0)->AffectFromXinput(m_bMapPadOneToPadTwo ? 1 : 0);
-	GetPad(1)->AffectFromXinput(m_bMapPadOneToPadTwo ? 0 : 1);
+	bool xinput0 = GetPad(0)->AffectFromXinput(m_bMapPadOneToPadTwo ? 1 : 0);
+	bool xinput1 = GetPad(1)->AffectFromXinput(m_bMapPadOneToPadTwo ? 0 : 1);
+#if defined(_WIN32) && (defined(RW_D3D9) || defined(RWLIBS))
+	if (!xinput0 || !GetPad(0)->PCTempJoyState.CheckForInput())
+		WinGamepad_UpdatePad(m_bMapPadOneToPadTwo ? 1 : 0, GetPad(0), !xinput0);
+	if (!xinput1 || !GetPad(1)->PCTempJoyState.CheckForInput())
+		WinGamepad_UpdatePad(m_bMapPadOneToPadTwo ? 0 : 1, GetPad(1), !xinput1);
+#endif
 #else
 	CapturePad(0);
 #endif
@@ -1595,6 +1606,10 @@ void CPad::StopShaking(int16 pad)
 		act_direct[1] = 0;
 		scePadSetActDirect(pad, 0, act_direct);
 	}
+#endif
+
+#if defined(XINPUT) && defined(_WIN32) && (defined(RW_D3D9) || defined(RWLIBS))
+	WinGamepad_StopShake(pad);
 #endif
 
 #endif

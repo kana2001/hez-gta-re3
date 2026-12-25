@@ -87,6 +87,7 @@ static psGlobalType PsGlobal;
 #include "PCSave.h"
 #include "AnimViewer.h"
 #include "MemoryMgr.h"
+#include "win_gamepad.h"
 
 #ifdef PS2_MENU
 #include "MemoryCard.h"
@@ -1123,6 +1124,9 @@ MainWndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 		
 		case WM_DEVICECHANGE:
 		{
+			if (wParam == DBT_DEVNODES_CHANGED || wParam == DBT_DEVICEARRIVAL || wParam == DBT_DEVICEREMOVECOMPLETE)
+				WinGamepad_OnDeviceChange();
+
 			if( wParam == DBT_DEVICEREMOVECOMPLETE )
 			{
 				PDEV_BROADCAST_HDR pDev = (PDEV_BROADCAST_HDR)lParam;
@@ -1845,7 +1849,11 @@ WinMain(HINSTANCE instance,
 	if ( _InputInitialise() == S_OK )
 	{
 		_InputInitialiseMouse();
+#ifdef XINPUT
+		WinGamepad_Init(PSGLOBAL(dinterface), PSGLOBAL(window));
+#else
 		_InputInitialiseJoys();
+#endif
 	}
 	
 	ControlsManager.InitDefaultControlConfigMouse(MousePointerStateHelper.GetMouseSetUp());
@@ -2643,6 +2651,9 @@ HRESULT _InputGetMouseState(DIMOUSESTATE2 *state)
 
 void _InputShutdown()
 {
+#ifdef XINPUT
+	WinGamepad_Shutdown();
+#endif
 	SAFE_RELEASE(PSGLOBAL(dinterface));
 }
 
