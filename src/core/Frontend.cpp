@@ -1060,7 +1060,7 @@ void
 CMenuManager::DoSettingsBeforeStartingAGame()
 {
 #ifdef PC_PLAYER_CONTROLS
-	CCamera::m_bUseMouse3rdPerson = m_ControlMethod == CONTROL_STANDARD;
+	CCamera::m_bUseMouse3rdPerson = m_ControlMethod != CONTROL_CLASSIC;
 #endif
 	if (m_PrefsVsyncDisp != m_PrefsVsync)
 		m_PrefsVsync = m_PrefsVsyncDisp;
@@ -1584,12 +1584,17 @@ CMenuManager::Draw()
 				break;
 			}
 			case MENUACTION_CTRLMETHOD: {
+				static wchar enhancedCtrlText[32];
 				switch (m_ControlMethod) {
-				case 0:
+				case CONTROL_STANDARD:
 					leftText = TheText.Get("FET_SCN");
 					break;
-				case 1:
+				case CONTROL_CLASSIC:
 					leftText = TheText.Get("FET_CCN");
+					break;
+				case CONTROL_ENHANCED:
+					AsciiToUnicode("Enhanced Controls", enhancedCtrlText);
+					leftText = enhancedCtrlText;
 					break;
 				}
 				break;
@@ -1931,6 +1936,7 @@ CMenuManager::GetNumOptionsCntrlConfigScreens(void)
 		case MENUPAGE_KEYBOARD_CONTROLS:
 			switch (m_ControlMethod) {
 				case CONTROL_STANDARD:
+				case CONTROL_ENHANCED:
 					number = 25;
 					break;
 				case CONTROL_CLASSIC:
@@ -1953,6 +1959,7 @@ CMenuManager::DrawControllerBound(int32 yStart, int32 xStart, int32 unused, int8
 	float rowHeight;
 	switch (m_ControlMethod) {
 		case CONTROL_STANDARD:
+		case CONTROL_ENHANCED:
 			rowHeight = CONTSETUP_STANDARD_ROW_HEIGHT;
 			break;
 		case CONTROL_CLASSIC:
@@ -2027,13 +2034,13 @@ CMenuManager::DrawControllerBound(int32 yStart, int32 xStart, int32 unused, int8
 					controllerAction = PED_LOOKBEHIND;
 					break;
 				case 23:
-					if (m_ControlMethod == CONTROL_STANDARD)
+					if (m_ControlMethod != CONTROL_CLASSIC)
 						controllerAction = -1;
 					else
 						controllerAction = PED_1RST_PERSON_LOOK_LEFT;
 					break;
 				case 24:
-					if (m_ControlMethod == CONTROL_STANDARD)
+					if (m_ControlMethod != CONTROL_CLASSIC)
 						controllerAction = -1;
 					else
 						controllerAction = PED_1RST_PERSON_LOOK_RIGHT;
@@ -2347,6 +2354,7 @@ CMenuManager::DrawControllerSetupScreen()
 	float rowHeight;
 	switch (m_ControlMethod) {
 		case CONTROL_STANDARD:
+		case CONTROL_ENHANCED:
 			rowHeight = CONTSETUP_STANDARD_ROW_HEIGHT;
 			break;
 		case CONTROL_CLASSIC:
@@ -2361,6 +2369,7 @@ CMenuManager::DrawControllerSetupScreen()
 
 	switch (m_ControlMethod) {
 		case CONTROL_STANDARD:
+		case CONTROL_ENHANCED:
 			CFont::PrintString(PAGE_NAME_X(MENUHEADER_POS_X), SCREEN_SCALE_FROM_BOTTOM(MENUHEADER_POS_Y),
 				TheText.Get(aScreens[m_nCurrScreen].m_ScreenName));
 			break;
@@ -4214,7 +4223,7 @@ CMenuManager::Process(void)
 				CTheScripts::ScriptToLoad = 0;
 #endif
 #ifdef PC_PLAYER_CONTROLS
-				TheCamera.m_bUseMouse3rdPerson = m_ControlMethod == CONTROL_STANDARD;
+				TheCamera.m_bUseMouse3rdPerson = m_ControlMethod != CONTROL_CLASSIC;
 #endif
 				if (m_PrefsVsyncDisp != m_PrefsVsync)
 					m_PrefsVsync = m_PrefsVsyncDisp;
@@ -5183,13 +5192,8 @@ CMenuManager::ProcessButtonPresses(void)
 					break;
 				case MENUACTION_CTRLMETHOD:
 #ifndef TIDY_UP_PBP
-					if (m_ControlMethod == CONTROL_CLASSIC) {
-						CCamera::m_bUseMouse3rdPerson = true;
-						m_ControlMethod = CONTROL_STANDARD;
-					} else {
-						CCamera::m_bUseMouse3rdPerson = false;
-						m_ControlMethod = CONTROL_CLASSIC;
-					}
+					m_ControlMethod = (m_ControlMethod + 1) % NUM_CONTROL_METHODS;
+					CCamera::m_bUseMouse3rdPerson = m_ControlMethod != CONTROL_CLASSIC;
 					SaveSettings();
 #else
 					assumeIncrease = true;
@@ -5444,8 +5448,8 @@ CMenuManager::ProcessButtonPresses(void)
 				}
 				break;
 			case MENUACTION_CTRLMETHOD:
-				m_ControlMethod = !m_ControlMethod;
-				CCamera::m_bUseMouse3rdPerson = !m_ControlMethod;
+				m_ControlMethod = (m_ControlMethod + changeValueBy + NUM_CONTROL_METHODS) % NUM_CONTROL_METHODS;
+				CCamera::m_bUseMouse3rdPerson = m_ControlMethod != CONTROL_CLASSIC;
 				DMAudio.PlayFrontEndSound(SOUND_FRONTEND_MENU_SETTING_CHANGE, 0);
 				SaveSettings();
 				break;

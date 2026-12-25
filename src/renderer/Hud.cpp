@@ -342,7 +342,7 @@ void CHud::Draw()
 		*/
 		if (TheCamera.Cams[TheCamera.ActiveCam].Using3rdPersonMouseCam() &&
 		    (!CPad::GetPad(0)->GetLookBehindForPed() || TheCamera.m_bPlayerIsInGarage) || Mode == CCam::MODE_1STPERSON_RUNABOUT) {
-			if (FindPlayerPed() && !FindPlayerPed()->EnteringCar()) {
+			if (FindPlayerPed() && !FindPlayerPed()->EnteringCar() && !FindPlayerPed()->m_pPointGunAt) {
 				if ((WeaponType >= WEAPONTYPE_COLT45 && WeaponType <= WEAPONTYPE_M16) || WeaponType == WEAPONTYPE_FLAMETHROWER)
 					DrawCrossHairPC = true;
 			}

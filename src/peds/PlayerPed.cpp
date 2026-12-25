@@ -6,6 +6,7 @@
 #include "Fire.h"
 #include "DMAudio.h"
 #include "Pad.h"
+#include "Frontend.h"
 #include "Camera.h"
 #include "WeaponEffects.h"
 #include "ModelIndices.h"
@@ -924,7 +925,13 @@ CPlayerPed::FindWeaponLockOnTarget(void)
 
 	// nextTarget = nil; // duplicate
 	float lastCloseness = -10000.0f;
-	float referenceBeta = CGeneral::GetATanOfXY(GetForward().x, GetForward().y);
+	float referenceBeta;
+	if (CMenuManager::m_ControlMethod == CONTROL_ENHANCED) {
+		const CVector &camFront = TheCamera.Cams[TheCamera.ActiveCam].Front;
+		referenceBeta = CGeneral::GetATanOfXY(camFront.x, camFront.y);
+	} else {
+		referenceBeta = CGeneral::GetATanOfXY(GetForward().x, GetForward().y);
+	}
 	for (int h = CPools::GetPedPool()->GetSize() - 1; h >= 0; h--) {
 		CPed *pedToCheck = CPools::GetPedPool()->GetSlot(h);
 		if (pedToCheck) {
@@ -1081,6 +1088,68 @@ CPlayerPed::ProcessPlayerWeapon(CPad *padUsed)
 		}
 	}
 
+	static bool s_bEnhancedFreeAimOverride = false;
+	bool isEnhanced = (CMenuManager::m_ControlMethod == CONTROL_ENHANCED);
+	if (!padUsed->GetTarget())
+		s_bEnhancedFreeAimOverride = false;
+
+	if (padUsed->GetTarget() && m_nSelectedWepSlot == m_currentWeapon && m_nMoveState != PEDMOVE_SPRINT) {
+		if (m_pPointGunAt) {
+			// what??
+			if (!m_pPointGunAt
+#ifdef FREE_CAM
+				|| (!isEnhanced && !CCamera::bFreeCam && CCamera::m_bUseMouse3rdPerson)
+#else
+				|| (!isEnhanced && CCamera::m_bUseMouse3rdPerson)
+#endif
+				|| m_pPointGunAt->IsPed() && ((CPed*)m_pPointGunAt)->bInVehicle) {
+				ClearWeaponTarget();
+				return;
+			}
+			if (CPlayerPed::DoesTargetHaveToBeBroken(m_pPointGunAt->GetPosition(), GetWeapon())) {
+				ClearWeaponTarget();
+				return;
+			}
+			if (isEnhanced) {
+				// Moving the right stick (or mouse) while holding lock-on breaks lock
+				// smoothly into Standard free-aim until lock-on is released and pressed again.
+				bool rightStickMoved = (Abs(padUsed->GetRightStickX()) > 24 || Abs(padUsed->GetRightStickY()) > 24);
+				bool mouseMoved = (Abs(padUsed->GetMouseXThisFrame()) > 1.0f || Abs(padUsed->GetMouseYThisFrame()) > 1.0f);
+				if (rightStickMoved || mouseMoved) {
+					s_bEnhancedFreeAimOverride = true;
+					ClearWeaponTarget();
+				} else if (padUsed->GetSetupInUse() != CONTROLLER_SETUP_GTA4) {
+					if (padUsed->ShiftTargetLeftJustDown())
+						FindNextWeaponLockOnTarget(m_pPointGunAt, true);
+					if (padUsed->ShiftTargetRightJustDown())
+						FindNextWeaponLockOnTarget(m_pPointGunAt, false);
+				}
+			} else {
+				if (m_pPointGunAt) {
+					if (padUsed->ShiftTargetLeftJustDown())
+						FindNextWeaponLockOnTarget(m_pPointGunAt, true);
+					if (padUsed->ShiftTargetRightJustDown())
+						FindNextWeaponLockOnTarget(m_pPointGunAt, false);
+				}
+				TheCamera.SetNewPlayerWeaponMode(CCam::MODE_SYPHON, 0, 0);
+				TheCamera.UpdateAimingCoors(m_pPointGunAt->GetPosition());
+			}
+		}
+#ifdef FREE_CAM
+		else if ((isEnhanced && !s_bEnhancedFreeAimOverride && weaponInfo->IsFlagSet(WEAPONFLAG_CANAIM)) ||
+			(CCamera::bFreeCam && weaponInfo->m_eWeaponFire == WEAPON_FIRE_MELEE) ||
+			(weaponInfo->IsFlagSet(WEAPONFLAG_CANAIM) && !CCamera::m_bUseMouse3rdPerson)) {
+#else
+		else if ((isEnhanced && !s_bEnhancedFreeAimOverride && weaponInfo->IsFlagSet(WEAPONFLAG_CANAIM)) ||
+			(weaponInfo->IsFlagSet(WEAPONFLAG_CANAIM) && !CCamera::m_bUseMouse3rdPerson)) {
+#endif
+			if (padUsed->TargetJustDown())
+				FindWeaponLockOnTarget();
+		}
+	} else if (m_pPointGunAt) {
+		ClearWeaponTarget();
+	}
+
 #ifdef FREE_CAM
 	static int8 changedHeadingRate = 0;
 	static int8 pointedGun = 0;
@@ -1088,7 +1157,7 @@ CPlayerPed::ProcessPlayerWeapon(CPad *padUsed)
 	if (pointedGun == 2) pointedGun = 1;
 
 	// Rotate player/arm when shooting. We don't have auto-rotation anymore
-	if (CCamera::m_bUseMouse3rdPerson && CCamera::bFreeCam &&
+	if (CCamera::m_bUseMouse3rdPerson && CCamera::bFreeCam && !m_pPointGunAt &&
 		m_nSelectedWepSlot == m_currentWeapon && m_nMoveState != PEDMOVE_SPRINT) {
 
 		// Weapons except throwable and melee ones
@@ -1141,7 +1210,9 @@ CPlayerPed::ProcessPlayerWeapon(CPad *padUsed)
 		RestoreHeadingRate();
 	}
 	if (pointedGun == 1) {
-		if (m_nPedState == PED_ATTACK) {
+		if (m_pPointGunAt) {
+			pointedGun = 0;
+		} else if (m_nPedState == PED_ATTACK) {
 			if (!padUsed->GetWeapon() && (m_pedIK.m_flags & CPedIK::GUN_POINTED_SUCCESSFULLY) == 0) {
 				float limitedCam = CGeneral::LimitRadianAngle(-TheCamera.Orientation);
 
@@ -1155,44 +1226,6 @@ CPlayerPed::ProcessPlayerWeapon(CPad *padUsed)
 		}
 	}
 #endif
-
-	if (padUsed->GetTarget() && m_nSelectedWepSlot == m_currentWeapon && m_nMoveState != PEDMOVE_SPRINT) {
-		if (m_pPointGunAt) {
-			// what??
-			if (!m_pPointGunAt
-#ifdef FREE_CAM
-				|| (!CCamera::bFreeCam && CCamera::m_bUseMouse3rdPerson)
-#else
-				|| CCamera::m_bUseMouse3rdPerson
-#endif
-				|| m_pPointGunAt->IsPed() && ((CPed*)m_pPointGunAt)->bInVehicle) {
-				ClearWeaponTarget();
-				return;
-			}
-			if (CPlayerPed::DoesTargetHaveToBeBroken(m_pPointGunAt->GetPosition(), GetWeapon())) {
-				ClearWeaponTarget();
-				return;
-			}
-			if (m_pPointGunAt) {
-				if (padUsed->ShiftTargetLeftJustDown())
-					FindNextWeaponLockOnTarget(m_pPointGunAt, true);
-				if (padUsed->ShiftTargetRightJustDown())
-					FindNextWeaponLockOnTarget(m_pPointGunAt, false);
-			}
-			TheCamera.SetNewPlayerWeaponMode(CCam::MODE_SYPHON, 0, 0);
-			TheCamera.UpdateAimingCoors(m_pPointGunAt->GetPosition());
-		}
-#ifdef FREE_CAM
-		else if ((CCamera::bFreeCam && weaponInfo->m_eWeaponFire == WEAPON_FIRE_MELEE) || (weaponInfo->IsFlagSet(WEAPONFLAG_CANAIM) && !CCamera::m_bUseMouse3rdPerson)) {
-#else
-		else if (weaponInfo->IsFlagSet(WEAPONFLAG_CANAIM) && !CCamera::m_bUseMouse3rdPerson) {
-#endif
-			if (padUsed->TargetJustDown())
-				FindWeaponLockOnTarget();
-		}
-	} else if (m_pPointGunAt) {
-		ClearWeaponTarget();
-	}
 
 	if (m_pPointGunAt) {
 #ifndef VC_PED_PORTS

@@ -1088,7 +1088,7 @@ CCamera::CamControl(void)
 			if(m_bCycleCamModeUp && !CReplay::IsPlayingBack() &&
 			   (m_bLookingAtPlayer || WhoIsInControlOfTheCamera == CAMCONTROL_OBBE) &&
 			   !m_WideScreenOn && !m_bFailedCullZoneTestPreviously){
-				if(FrontEndMenuManager.m_ControlMethod == CONTROL_STANDARD){
+				if(FrontEndMenuManager.m_ControlMethod != CONTROL_CLASSIC){
 					if(PedZoomIndicator == CAM_ZOOM_TOPDOWN)
 						PedZoomIndicator = CAM_ZOOM_1;
 					else
@@ -1099,7 +1099,7 @@ CCamera::CamControl(void)
 			if(m_bCycleCamModeDown && !CReplay::IsPlayingBack() &&
 			   (m_bLookingAtPlayer || WhoIsInControlOfTheCamera == CAMCONTROL_OBBE) &&
 			   !m_WideScreenOn && !m_bFailedCullZoneTestPreviously){
-				if(FrontEndMenuManager.m_ControlMethod == CONTROL_STANDARD){
+				if(FrontEndMenuManager.m_ControlMethod != CONTROL_CLASSIC){
 					if(PedZoomIndicator == CAM_ZOOM_TOPDOWN)
 						PedZoomIndicator = CAM_ZOOM_1;
 					else

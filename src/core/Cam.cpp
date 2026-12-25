@@ -1578,8 +1578,41 @@ CCam::Process_FollowPedWithMouse(const CVector &CameraTarget, float TargetOrient
 			AlphaOffset = 0.0f;
 	}
 
-	Alpha += AlphaOffset;
-	Beta += BetaOffset;
+	bool enhancedLockedOn = (CMenuManager::m_ControlMethod == CONTROL_ENHANCED &&
+		FindPlayerPed() && FindPlayerPed()->m_pPointGunAt != nil);
+
+	if (enhancedLockedOn) {
+		CEntity *lockTarget = FindPlayerPed()->m_pPointGunAt;
+		CVector aimPos;
+		if (lockTarget->IsPed())
+			((CPed*)lockTarget)->m_pedIK.GetComponentPosition(aimPos, PED_MID);
+		else
+			aimPos = lockTarget->GetPosition();
+
+		CVector toTarget = aimPos - Source;
+		if (toTarget.MagnitudeSqr() > 0.01f) {
+			float rayBeta = CGeneral::GetATanOfXY(toTarget.x, toTarget.y);
+			float rayAlpha = CGeneral::GetATanOfXY(toTarget.Magnitude2D(), toTarget.z);
+			while (rayAlpha >= PI) rayAlpha -= TWOPI;
+			while (rayAlpha < -PI) rayAlpha += TWOPI;
+
+			float angleX = DEGTORAD((TheCamera.m_f3rdPersonCHairMultX - 0.5f) * 1.8f * 0.5f * FOV * CDraw::GetAspectRatio());
+			float angleY = DEGTORAD((0.5f - TheCamera.m_f3rdPersonCHairMultY) * 1.8f * 0.5f * FOV);
+			float desiredBeta = rayBeta + angleX;
+			float desiredAlpha = Clamp(rayAlpha - angleY, -DEGTORAD(89.5f), DEGTORAD(45.0f));
+
+			float dBeta = desiredBeta - Beta;
+			while (dBeta >= PI) dBeta -= TWOPI;
+			while (dBeta < -PI) dBeta += TWOPI;
+			float dAlpha = desiredAlpha - Alpha;
+			float blend = Clamp(0.30f * CTimer::GetTimeStep(), 0.0f, 1.0f);
+			Beta += dBeta * blend;
+			Alpha += dAlpha * blend;
+		}
+	} else {
+		Alpha += AlphaOffset;
+		Beta += BetaOffset;
+	}
 	while(Beta >= PI) Beta -= 2*PI;
 	while(Beta < -PI) Beta += 2*PI;
 	if(Alpha > DEGTORAD(45.0f)) Alpha = DEGTORAD(45.0f);
@@ -3712,7 +3745,7 @@ CCam::Process_Fixed(const CVector &CameraTarget, float, float, float)
 		FOV = TheCamera.m_fFovForTrain;
 
 #ifdef PC_PLAYER_CONTROLS
-	if(CMenuManager::m_ControlMethod == CONTROL_STANDARD && Using3rdPersonMouseCam()){
+	if(CMenuManager::m_ControlMethod != CONTROL_CLASSIC && Using3rdPersonMouseCam()){
 		CPed *player = FindPlayerPed();
 		if(player && player->CanStrafeOrMouseControl()){
 			float Heading = Front.Heading();
