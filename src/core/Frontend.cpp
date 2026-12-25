@@ -1656,7 +1656,7 @@ CMenuManager::Draw()
 					leftText = TheText.Get("FET_CCN");
 					break;
 				case CONTROL_ENHANCED:
-					AsciiToUnicode("Enhanced Controls", enhancedCtrlText);
+					AsciiToUnicode("CONTROLS: ENHANCED", enhancedCtrlText);
 					leftText = enhancedCtrlText;
 					break;
 				}
@@ -2462,10 +2462,16 @@ CMenuManager::DrawControllerSetupScreen()
 
 	switch (m_ControlMethod) {
 		case CONTROL_STANDARD:
-		case CONTROL_ENHANCED:
 			CFont::PrintString(PAGE_NAME_X(MENUHEADER_POS_X), SCREEN_SCALE_FROM_BOTTOM(MENUHEADER_POS_Y),
 				TheText.Get(aScreens[m_nCurrScreen].m_ScreenName));
 			break;
+		case CONTROL_ENHANCED: {
+			static wchar enhancedTitleText[40];
+			AsciiToUnicode("ENHANCED CONTROL CONFIGURATION", enhancedTitleText);
+			CFont::PrintString(PAGE_NAME_X(MENUHEADER_POS_X), SCREEN_SCALE_FROM_BOTTOM(MENUHEADER_POS_Y),
+				enhancedTitleText);
+			break;
+		}
 		case CONTROL_CLASSIC:
 			CFont::PrintString(PAGE_NAME_X(MENUHEADER_POS_X), SCREEN_SCALE_FROM_BOTTOM(MENUHEADER_POS_Y),
 				TheText.Get("FET_CTI"));
