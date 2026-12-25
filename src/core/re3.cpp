@@ -541,6 +541,7 @@ bool LoadINISettings()
 	ReadIniIfExists("General", "NoMovies", &gbNoMovies);
 #endif
 
+#ifndef CUSTOM_FRONTEND_OPTIONS
 	ReadIniIfExists("MapMarkers", "ShowBombShops", &CRadar::bShowBombShops);
 	ReadIniIfExists("MapMarkers", "ShowHealth", &CRadar::bShowHealthPickups);
 	ReadIniIfExists("MapMarkers", "ShowArmour", &CRadar::bShowArmourPickups);
@@ -550,6 +551,7 @@ bool LoadINISettings()
 	ReadIniIfExists("MapMarkers", "ShowPackages", &CRadar::bShowHiddenPackages);
 	ReadIniIfExists("MapMarkers", "ShowRampages", &CRadar::bShowRampages);
 	ReadIniIfExists("MapMarkers", "ShowPickupsOnMinimap", &CRadar::bShowPickupsOnMinimap);
+#endif
 
 #ifdef CUSTOM_FRONTEND_OPTIONS
 	bool migrate = cfg.get("FrontendOptions").size() != 0;
@@ -658,6 +660,7 @@ void SaveINISettings()
 	StoreIni("General", "NoMovies", gbNoMovies);
 #endif
 
+#ifndef CUSTOM_FRONTEND_OPTIONS
 	StoreIni("MapMarkers", "ShowBombShops", CRadar::bShowBombShops);
 	StoreIni("MapMarkers", "ShowHealth", CRadar::bShowHealthPickups);
 	StoreIni("MapMarkers", "ShowArmour", CRadar::bShowArmourPickups);
@@ -667,6 +670,7 @@ void SaveINISettings()
 	StoreIni("MapMarkers", "ShowPackages", CRadar::bShowHiddenPackages);
 	StoreIni("MapMarkers", "ShowRampages", CRadar::bShowRampages);
 	StoreIni("MapMarkers", "ShowPickupsOnMinimap", CRadar::bShowPickupsOnMinimap);
+#endif
 #ifdef CUSTOM_FRONTEND_OPTIONS
 	for (int i = 0; i < MENUPAGES; i++) {
 		for (int j = 0; j < NUM_MENUROWS; j++) {

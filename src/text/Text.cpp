@@ -94,9 +94,47 @@ CText::Unload(void)
 	keyArray.Unload();
 }
 
+static wchar*
+GetCustomMapMarkerText(const char *key)
+{
+	struct CustomTextEntry {
+		const char *key;
+		const char *ascii;
+		wchar wide[32];
+		bool initialized;
+	};
+	static CustomTextEntry entries[] = {
+		{ "FET_MMK", "MAP MARKERS",       {}, false },
+		{ "FEM_MMB", "8-BALL BOMB SHOPS", {}, false },
+		{ "FEM_MMH", "HEALTH PICKUPS",    {}, false },
+		{ "FEM_MMA", "ARMOR PICKUPS",     {}, false },
+		{ "FEM_MMR", "POLICE BRIBES",     {}, false },
+		{ "FEM_MMD", "ADRENALINE",        {}, false },
+		{ "FEM_MMW", "STREET WEAPONS",    {}, false },
+		{ "FEM_MMP", "HIDDEN PACKAGES",   {}, false },
+		{ "FEM_MMF", "RAMPAGES",          {}, false },
+		{ "FEM_MMM", "SHOW ON MINIMAP",   {}, false },
+	};
+	for (size_t i = 0; i < ARRAY_SIZE(entries); i++) {
+		if (strcmp(key, entries[i].key) == 0) {
+			if (!entries[i].initialized) {
+				size_t j = 0;
+				for (; entries[i].ascii[j] != '\0' && j < ARRAY_SIZE(entries[i].wide) - 1; j++)
+					entries[i].wide[j] = (wchar)(unsigned char)entries[i].ascii[j];
+				entries[i].wide[j] = 0;
+				entries[i].initialized = true;
+			}
+			return entries[i].wide;
+		}
+	}
+	return nil;
+}
+
 wchar*
 CText::Get(const char *key)
 {
+	if (wchar *custom = GetCustomMapMarkerText(key))
+		return custom;
 #if defined (FIX_BUGS) || defined(FIX_BUGS_64)
 	return keyArray.Search(key, data.chars);
 #else

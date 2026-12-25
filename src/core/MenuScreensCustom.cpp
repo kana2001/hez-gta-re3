@@ -211,6 +211,22 @@ void RestoreDefEnhancements(int8 action) {
 	FrontEndMenuManager.SaveSettings();
 }
 
+void RestoreDefMapMarkers(int8 action) {
+	if (action != FEOPTION_ACTION_SELECT)
+		return;
+
+	CRadar::bShowBombShops = true;
+	CRadar::bShowHealthPickups = true;
+	CRadar::bShowArmourPickups = true;
+	CRadar::bShowBribePickups = true;
+	CRadar::bShowAdrenalinePickups = true;
+	CRadar::bShowWeaponPickups = true;
+	CRadar::bShowHiddenPackages = false;
+	CRadar::bShowRampages = false;
+	CRadar::bShowPickupsOnMinimap = true;
+	FrontEndMenuManager.SaveSettings();
+}
+
 #ifdef SCREEN_DROPLETS
 // drops left from before the change would stay frozen on the screen, so clear them
 void DropletsAfterChange(int8 before, int8 after) {
@@ -1027,10 +1043,28 @@ CMenuScreenCustom aScreens[MENUPAGES] = {
 
 		DENSITY_SLIDERS
 		MENUACTION_CFO_SELECT,	"FEM_SHP", { new CCFOSelect((int8*)&CRadar::bShowAllShops, "Enhancements", "ShowAllShops", off_on, 2, false) },
+		MENUACTION_CHANGEMENU,	"FET_MMK", { nil, SAVESLOT_NONE, MENUPAGE_MAP_MARKERS },
 		MENUACTION_CFO_SELECT,	"FEM_HAC", { new CCFOSelect((int8*)&CHud::bHideLargeAmmoCount, "Enhancements", "HideLargeAmmoCount", off_on, 2, false) },
 		FREE_CAM_TOGGLE
 		MENUACTION_CFO_SELECT,	"FEM_XVG", { new CCFOSelect((int8*)&CGarages::bExtralessVehicleGlitch, "Enhancements", "ExtralessVehicleGlitch", off_on, 2, false) },
 		MENUACTION_CFO_DYNAMIC,	"FET_DEF", { new CCFODynamic(nil, nil, nil, nil, RestoreDefEnhancements) },
+		MENUACTION_CHANGEMENU,	"FEDS_TB", { nil, SAVESLOT_NONE, MENUPAGE_NONE },
+	},
+
+	// MENUPAGE_MAP_MARKERS
+	{ "FET_MMK", MENUPAGE_ENHANCEMENTS, MENUPAGE_ENHANCEMENTS,
+		SETTINGS_SCREEN_LAYOUT, nil,
+
+		MENUACTION_CFO_SELECT,	"FEM_MMB", { new CCFOSelect((int8*)&CRadar::bShowBombShops, "MapMarkers", "ShowBombShops", off_on, 2, false) },
+		MENUACTION_CFO_SELECT,	"FEM_MMH", { new CCFOSelect((int8*)&CRadar::bShowHealthPickups, "MapMarkers", "ShowHealth", off_on, 2, false) },
+		MENUACTION_CFO_SELECT,	"FEM_MMA", { new CCFOSelect((int8*)&CRadar::bShowArmourPickups, "MapMarkers", "ShowArmour", off_on, 2, false) },
+		MENUACTION_CFO_SELECT,	"FEM_MMR", { new CCFOSelect((int8*)&CRadar::bShowBribePickups, "MapMarkers", "ShowBribes", off_on, 2, false) },
+		MENUACTION_CFO_SELECT,	"FEM_MMD", { new CCFOSelect((int8*)&CRadar::bShowAdrenalinePickups, "MapMarkers", "ShowAdrenaline", off_on, 2, false) },
+		MENUACTION_CFO_SELECT,	"FEM_MMW", { new CCFOSelect((int8*)&CRadar::bShowWeaponPickups, "MapMarkers", "ShowWeapons", off_on, 2, false) },
+		MENUACTION_CFO_SELECT,	"FEM_MMP", { new CCFOSelect((int8*)&CRadar::bShowHiddenPackages, "MapMarkers", "ShowPackages", off_on, 2, false) },
+		MENUACTION_CFO_SELECT,	"FEM_MMF", { new CCFOSelect((int8*)&CRadar::bShowRampages, "MapMarkers", "ShowRampages", off_on, 2, false) },
+		MENUACTION_CFO_SELECT,	"FEM_MMM", { new CCFOSelect((int8*)&CRadar::bShowPickupsOnMinimap, "MapMarkers", "ShowPickupsOnMinimap", off_on, 2, false) },
+		MENUACTION_CFO_DYNAMIC,	"FET_DEF", { new CCFODynamic(nil, nil, nil, nil, RestoreDefMapMarkers) },
 		MENUACTION_CHANGEMENU,	"FEDS_TB", { nil, SAVESLOT_NONE, MENUPAGE_NONE },
 	},
 
