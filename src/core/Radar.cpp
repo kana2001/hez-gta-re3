@@ -21,6 +21,7 @@
 #include "SpecialFX.h"
 #include "Garages.h"
 #include "Pickups.h"
+#include "ModelIndices.h"
 
 #define RADAR_ARROW_SIZE 8.0f
 #define MAP_ARROW_SIZE 16.0f
@@ -58,7 +59,65 @@ CSprite2d CRadar::WeaponSprite;
 #ifdef MENU_MAP
 CSprite2d CRadar::WaypointSprite;
 #endif
+CSprite2d CRadar::HealthSprite;
+CSprite2d CRadar::ArmourSprite;
+CSprite2d CRadar::BribeSprite;
+CSprite2d CRadar::AdrenalineSprite;
+CSprite2d CRadar::WeaponPickupSprite;
+CSprite2d CRadar::PackageSprite;
+CSprite2d CRadar::RampageSprite;
+
 bool CRadar::bShowAllShops = false;
+bool CRadar::bShowBombShops = true;
+bool CRadar::bShowHealthPickups = true;
+bool CRadar::bShowArmourPickups = true;
+bool CRadar::bShowBribePickups = true;
+bool CRadar::bShowAdrenalinePickups = true;
+bool CRadar::bShowWeaponPickups = true;
+bool CRadar::bShowHiddenPackages = false;
+bool CRadar::bShowRampages = false;
+bool CRadar::bShowPickupsOnMinimap = true;
+
+static RwUInt32
+PackMarkerRGBA(uint8 r, uint8 g, uint8 b, uint8 a)
+{
+#ifdef RW_GL3
+	return (RwUInt32)r | ((RwUInt32)g << 8) | ((RwUInt32)b << 16) | ((RwUInt32)a << 24);
+#else
+	return (RwUInt32)b | ((RwUInt32)g << 8) | ((RwUInt32)r << 16) | ((RwUInt32)a << 24);
+#endif
+}
+
+static void
+CreateMarkerSprite(CSprite2d &sprite, const char *const pattern[16], RwUInt32 primaryColor, RwUInt32 secondaryColor)
+{
+	RwRaster *raster = RwRasterCreate(16, 16, 0, rwRASTERTYPETEXTURE | rwRASTERFORMAT8888);
+	if (!raster)
+		return;
+	RwUInt32 *pixels = (RwUInt32 *)RwRasterLock(raster, 0, rwRASTERLOCKWRITE);
+	if (!pixels) {
+		RwRasterDestroy(raster);
+		return;
+	}
+	const RwUInt32 black = PackMarkerRGBA(0, 0, 0, 255);
+	for (int y = 0; y < 16; y++) {
+		for (int x = 0; x < 16; x++) {
+			char ch = pattern[y][x];
+			if (ch == '#')
+				pixels[x + y * 16] = black;
+			else if (ch == '1')
+				pixels[x + y * 16] = primaryColor;
+			else if (ch == '2')
+				pixels[x + y * 16] = secondaryColor;
+			else
+				pixels[x + y * 16] = 0;
+		}
+	}
+	RwRasterUnlock(raster);
+	sprite.m_pTexture = RwTextureCreate(raster);
+	if (sprite.m_pTexture)
+		RwTextureSetFilterMode(sprite.m_pTexture, rwFILTERLINEAR);
+}
 
 CSprite2d *CRadar::RadarSprites[RADAR_SPRITE_COUNT] = { 
 	nil,
@@ -544,6 +603,8 @@ void CRadar::DrawBlips()
 		}
 #endif
 
+		DrawPickupBlips();
+
 		CEntity *blipEntity = nil;
 		for(int blipId = 0; blipId < NUMRADARBLIPS; blipId++) {
 			if (!IsBlipDrawn(blipId))
@@ -651,6 +712,8 @@ void CRadar::DrawBlips()
 		}
 		if (bShowAllShops)
 			DrawShopBlips();
+		if (bShowAllShops || bShowBombShops)
+			DrawBombShopBlips();
 
 		for(int blipId = 0; blipId < NUMRADARBLIPS; blipId++) {
 			if (!ms_RadarTrace[blipId].m_bInUse)
@@ -815,6 +878,104 @@ CRadar::DrawShopBlips()
 		if (!bGroupDrawn)
 			DrawShopBlip(RADAR_SPRITE_WEAPON, pickup.m_vecPos);
 	}
+}
+
+void
+CRadar::DrawBombShopBlips()
+{
+	for (uint32 i = 0; i < CGarages::NumGarages; i++) {
+		CGarage &garage = CGarages::aGarages[i];
+		if (garage.m_eGarageType == GARAGE_BOMBSHOP1 ||
+		    garage.m_eGarageType == GARAGE_BOMBSHOP2 ||
+		    garage.m_eGarageType == GARAGE_BOMBSHOP3) {
+			DrawShopBlip(RADAR_SPRITE_BOMB, CVector2D(garage.GetGarageCenterX(), garage.GetGarageCenterY()));
+		}
+	}
+}
+
+void
+CRadar::DrawPickupBlips()
+{
+	if (!bShowHealthPickups && !bShowArmourPickups && !bShowBribePickups &&
+	    !bShowAdrenalinePickups && !bShowWeaponPickups && !bShowHiddenPackages && !bShowRampages)
+		return;
+
+#ifdef MENU_MAP
+	if (!CMenuManager::bMenuMapActive && !bShowPickupsOnMinimap)
+		return;
+#else
+	if (!bShowPickupsOnMinimap)
+		return;
+#endif
+
+	for (int i = 0; i < NUMPICKUPS; i++) {
+		const CPickup &pickup = CPickups::aPickUps[i];
+		if (pickup.m_eType == PICKUP_NONE)
+			continue;
+
+		const bool isRespawningStreet = (pickup.m_eType == PICKUP_ON_STREET || pickup.m_eType == PICKUP_ON_STREET_SLOW);
+		const bool isCollectable = (pickup.m_eType == PICKUP_COLLECTABLE1);
+		const bool isOnce = (pickup.m_eType == PICKUP_ONCE);
+
+		if (!isRespawningStreet && !isCollectable && !isOnce)
+			continue;
+
+		// Permanent pickups (hidden packages, rampages, one-time items) disappear once collected
+		if (!isRespawningStreet && pickup.m_bRemoved)
+			continue;
+
+		CSprite2d *sprite = nil;
+		if (pickup.m_eModelIndex == MI_PICKUP_HEALTH) {
+			if (bShowHealthPickups) sprite = &HealthSprite;
+		} else if (pickup.m_eModelIndex == MI_PICKUP_BODYARMOUR) {
+			if (bShowArmourPickups) sprite = &ArmourSprite;
+		} else if (pickup.m_eModelIndex == MI_PICKUP_BRIBE) {
+			if (bShowBribePickups) sprite = &BribeSprite;
+		} else if (pickup.m_eModelIndex == MI_PICKUP_ADRENALINE) {
+			if (bShowAdrenalinePickups) sprite = &AdrenalineSprite;
+		} else if (pickup.m_eModelIndex == MI_COLLECTABLE1 || isCollectable) {
+			if (bShowHiddenPackages) sprite = &PackageSprite;
+		} else if (pickup.m_eModelIndex == MI_PICKUP_KILLFRENZY) {
+			if (bShowRampages) sprite = &RampageSprite;
+		} else if (bShowWeaponPickups && CPickups::WeaponForModel(pickup.m_eModelIndex) != WEAPONTYPE_UNARMED) {
+			sprite = &WeaponPickupSprite;
+		}
+
+		if (sprite && sprite->m_pTexture) {
+			uint8 alpha = pickup.m_bRemoved ? 120 : 255;
+			DrawPickupBlip(sprite, CVector2D(pickup.m_vecPos), alpha);
+		}
+	}
+}
+
+void
+CRadar::DrawPickupBlip(CSprite2d *sprite, const CVector2D &pos, uint8 alpha)
+{
+	CVector2D in, out;
+	TransformRealWorldPointToRadarSpace(in, pos);
+	float dist = LimitRadarPoint(in);
+	bool bInRange = dist <= 1.0f;
+	float halfSize = 5.5f;
+#ifdef MENU_MAP
+	if (CMenuManager::bMenuMapActive) {
+		bInRange = true;
+		halfSize = 6.0f;
+	}
+#endif
+	if (!bInRange)
+		return;
+
+	TransformRadarPointToScreenSpace(out, in);
+#ifdef MENU_MAP
+	if (CMenuManager::bMenuMapActive) {
+		if (out.x < -32.0f || out.x > SCREEN_WIDTH + 32.0f || out.y < -32.0f || out.y > SCREEN_HEIGHT + 32.0f)
+			return;
+	}
+#endif
+	sprite->Draw(
+		CRect(out.x - SCREEN_SCALE_X(halfSize), out.y - SCREEN_SCALE_Y(halfSize),
+		      out.x + SCREEN_SCALE_X(halfSize), out.y + SCREEN_SCALE_Y(halfSize)),
+		CRGBA(255, 255, 255, alpha));
 }
 
 // Like the shops in Vice City, always on the menu map, and on the radar only when in range
@@ -1226,6 +1387,154 @@ CRadar::LoadTextures()
 #undef WAYPOINT_B
 	}
 #endif
+	// Procedural 16x16 pickup marker icons (no hud.txd edits required)
+	static const char *const healthPattern[16] = {
+		"................",
+		"...##########...",
+		"..#2222222222#..",
+		".#222211112222#.",
+		".#222211112222#.",
+		".#222211112222#.",
+		".#211111111112#.",
+		".#211111111112#.",
+		".#211111111112#.",
+		".#211111111112#.",
+		".#222211112222#.",
+		".#222211112222#.",
+		".#222211112222#.",
+		"..#2222222222#..",
+		"...##########...",
+		"................"
+	};
+	CreateMarkerSprite(HealthSprite, healthPattern,
+		PackMarkerRGBA(230, 35, 35, 255), PackMarkerRGBA(250, 250, 250, 255));
+
+	static const char *const armourPattern[16] = {
+		"................",
+		"..############..",
+		".#111111111111#.",
+		".#122222222221#.",
+		".#121111111111#.",
+		".#121111111111#.",
+		".#121111111111#.",
+		".#121111111111#.",
+		".#111111111111#.",
+		"..#1111111111#..",
+		"...#11111111#...",
+		"....#111111#....",
+		".....#1111#.....",
+		"......#11#......",
+		".......##.......",
+		"................"
+	};
+	CreateMarkerSprite(ArmourSprite, armourPattern,
+		PackMarkerRGBA(45, 145, 255, 255), PackMarkerRGBA(175, 225, 255, 255));
+
+	static const char *const bribePattern[16] = {
+		".......##.......",
+		"......#11#......",
+		"......#11#......",
+		".....#1111#.....",
+		".####111111####.",
+		".#111112211111#.",
+		"..#1112222111#..",
+		"...#11122111#...",
+		"....#111111#....",
+		"...#11111111#...",
+		"...#111##111#...",
+		"..#111#..#111#..",
+		"..#11#....#11#..",
+		"..###......###..",
+		"................",
+		"................"
+	};
+	CreateMarkerSprite(BribeSprite, bribePattern,
+		PackMarkerRGBA(255, 205, 30, 255), PackMarkerRGBA(255, 245, 150, 255));
+
+	static const char *const adrenalinePattern[16] = {
+		"................",
+		"....########....",
+		"...#11111111#...",
+		"..#1111111111#..",
+		"..#1111111111#..",
+		"..#1111111111#..",
+		"..#1111111111#..",
+		"..#1111111111#..",
+		"..#2222222222#..",
+		"..#2222222222#..",
+		"..#2222222222#..",
+		"..#2222222222#..",
+		"..#2222222222#..",
+		"...#22222222#...",
+		"....########....",
+		"................"
+	};
+	CreateMarkerSprite(AdrenalineSprite, adrenalinePattern,
+		PackMarkerRGBA(0, 220, 230, 255), PackMarkerRGBA(245, 245, 245, 255));
+
+	static const char *const weaponPickupPattern[16] = {
+		"................",
+		".......##.......",
+		"......#11#......",
+		".....#1111#.....",
+		"....#111111#....",
+		"...#11222211#...",
+		"..#1122222211#..",
+		".#112222222211#.",
+		".#112222222211#.",
+		"..#1122222211#..",
+		"...#11222211#...",
+		"....#111111#....",
+		".....#1111#.....",
+		"......#11#......",
+		".......##.......",
+		"................"
+	};
+	CreateMarkerSprite(WeaponPickupSprite, weaponPickupPattern,
+		PackMarkerRGBA(245, 125, 20, 255), PackMarkerRGBA(255, 215, 95, 255));
+
+	static const char *const packagePattern[16] = {
+		"................",
+		"..############..",
+		".#111112211111#.",
+		".#111112211111#.",
+		".#111112211111#.",
+		".#111112211111#.",
+		".#222222222222#.",
+		".#222222222222#.",
+		".#111112211111#.",
+		".#111112211111#.",
+		".#111112211111#.",
+		".#111112211111#.",
+		".#111112211111#.",
+		"..############..",
+		"................",
+		"................"
+	};
+	CreateMarkerSprite(PackageSprite, packagePattern,
+		PackMarkerRGBA(45, 205, 85, 255), PackMarkerRGBA(255, 230, 80, 255));
+
+	static const char *const rampagePattern[16] = {
+		"................",
+		"....########....",
+		"...#11111111#...",
+		"..#1111111111#..",
+		"..#1111111111#..",
+		"..#11##11##11#..",
+		"..#11##11##11#..",
+		"..#1111111111#..",
+		"...#111##111#...",
+		"...#11111111#...",
+		"....#1#11#1#....",
+		"....#1#11#1#....",
+		"....########....",
+		"................",
+		"................",
+		"................"
+	};
+	CreateMarkerSprite(RampageSprite, rampagePattern,
+		PackMarkerRGBA(215, 75, 255, 255), PackMarkerRGBA(255, 255, 255, 255));
+
 	CTxdStore::PopCurrentTxd();
 }
 
@@ -1428,6 +1737,13 @@ void CRadar::Shutdown()
 #ifdef MENU_MAP
 	WaypointSprite.Delete();
 #endif
+	HealthSprite.Delete();
+	ArmourSprite.Delete();
+	BribeSprite.Delete();
+	AdrenalineSprite.Delete();
+	WeaponPickupSprite.Delete();
+	PackageSprite.Delete();
+	RampageSprite.Delete();
 	RemoveRadarSections();
 }
 

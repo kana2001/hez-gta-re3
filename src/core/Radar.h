@@ -150,7 +150,24 @@ public:
 	static void DrawYouAreHereSprite(float, float);
 	static void ToggleTargetMarker(float, float);
 #endif
+	static CSprite2d HealthSprite;
+	static CSprite2d ArmourSprite;
+	static CSprite2d BribeSprite;
+	static CSprite2d AdrenalineSprite;
+	static CSprite2d WeaponPickupSprite;
+	static CSprite2d PackageSprite;
+	static CSprite2d RampageSprite;
+
 	static bool bShowAllShops;
+	static bool bShowBombShops;
+	static bool bShowHealthPickups;
+	static bool bShowArmourPickups;
+	static bool bShowBribePickups;
+	static bool bShowAdrenalinePickups;
+	static bool bShowWeaponPickups;
+	static bool bShowHiddenPackages;
+	static bool bShowRampages;
+	static bool bShowPickupsOnMinimap;
 
 	static uint8 CalculateBlipAlpha(float dist);
 	static void ChangeBlipBrightness(int32 i, int32 bright);
@@ -165,7 +182,10 @@ public:
 	static void Draw3dMarkers();
 	static void DrawBlips();
 	static void DrawShopBlips();
+	static void DrawBombShopBlips();
 	static void DrawShopBlip(uint16 sprite, const CVector2D &pos);
+	static void DrawPickupBlips();
+	static void DrawPickupBlip(CSprite2d *sprite, const CVector2D &pos, uint8 alpha);
 	static bool IsShopShownByScript(uint16 sprite, const CVector2D &pos);
 	static void DrawMap();
 	static void DrawRadarMap();
