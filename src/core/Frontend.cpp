@@ -26,6 +26,10 @@
 #include "MBlur.h"
 #include "PlayerSkin.h"
 #include "PlayerInfo.h"
+#include "PlayerPed.h"
+#include "Wanted.h"
+#include "Darkel.h"
+#include "CutsceneMgr.h"
 #include "World.h"
 #include "Renderer.h"
 #include "CdStream.h"
@@ -182,6 +186,7 @@ bool CMenuManager::m_PrefsAllowNastyGame = true;
 bool CMenuManager::m_bStartUpFrontEndRequested;
 int32 CMenuManager::m_nStartUpSaveSlot = CMenuManager::NO_START_UP_SAVE_SLOT;
 bool CMenuManager::m_bShutDownFrontEndRequested;
+bool CMenuManager::m_bSaveMenuFromPause = false;
 
 #ifdef ASPECT_RATIO_SCALE
 int8 CMenuManager::m_PrefsUseWideScreen = AR_AUTO;
@@ -384,6 +389,64 @@ const char* MenuFilenames[][2] = {
 	} while (0)
 
 // --- Functions not in the game/inlined starts
+
+static int8
+FindPauseSaveOption(void)
+{
+	for (int i = 0; i < NUM_MENUROWS; i++) {
+		if (aScreens[MENUPAGE_PAUSE_MENU].m_aEntries[i].m_Action == MENUACTION_PAUSE_SAVE)
+			return (int8)i;
+	}
+	return 0;
+}
+
+bool
+CMenuManager::CanSaveFromPauseMenu(const char **reasonOut) const
+{
+	if (m_bGameNotLoaded) {
+		if (reasonOut) *reasonOut = "Cannot save right now";
+		return false;
+	}
+
+	CPlayerInfo *pPlayer = &CWorld::Players[CWorld::PlayerInFocus];
+	CPlayerPed *pPed = pPlayer->m_pPed;
+	if (!pPed || pPlayer->m_WBState != WBSTATE_PLAYING ||
+		CCutsceneMgr::IsRunning() || CCutsceneMgr::IsCutsceneProcessing() ||
+		TheCamera.GetScreenFadeStatus() != FADE_0 ||
+		CPad::GetPad(0)->DisablePlayerControls != PLAYERCONTROL_ENABLED) {
+		if (reasonOut) *reasonOut = "Cannot save right now";
+		return false;
+	}
+
+	if (CTheScripts::IsPlayerOnAMission() || CDarkel::FrenzyOnGoing()) {
+		if (reasonOut) *reasonOut = "Cannot save during a mission";
+		return false;
+	}
+
+	if (pPed->bInVehicle || pPlayer->IsPlayerInRemoteMode() ||
+		pPed->m_objective == OBJECTIVE_ENTER_CAR_AS_PASSENGER ||
+		pPed->m_objective == OBJECTIVE_ENTER_CAR_AS_DRIVER ||
+		pPed->m_nPedState == PED_ENTER_CAR || pPed->m_nPedState == PED_CARJACK ||
+		pPed->m_nPedState == PED_EXIT_CAR || pPed->m_nPedState == PED_DRIVING ||
+		pPed->m_nPedState == PED_PASSENGER || pPed->m_nPedState == PED_ENTER_TRAIN ||
+		pPed->m_nPedState == PED_EXIT_TRAIN) {
+		if (reasonOut) *reasonOut = "Cannot save while in a vehicle";
+		return false;
+	}
+
+	if (pPed->m_pWanted && pPed->m_pWanted->GetWantedLevel() > 0) {
+		if (reasonOut) *reasonOut = "Lose your wanted level to save";
+		return false;
+	}
+
+	if (!pPed->IsPedInControl() || pPed->m_nPedState == PED_ON_FIRE ||
+		!CTheScripts::IsPlayerStopped(pPlayer)) {
+		if (reasonOut) *reasonOut = "Stand still to save";
+		return false;
+	}
+
+	return true;
+}
 
 void
 CMenuManager::ScrollUpListByOne() 
@@ -1251,8 +1314,8 @@ CMenuManager::Draw()
 			break;
 		case MENUPAGE_PAUSE_MENU:
 			columnWidth = 320;
-			headerHeight = 117;
-			lineHeight = 24;
+			headerHeight = 113;
+			lineHeight = 21;
 			CFont::SetFontStyle(FONT_LOCALE(FONT_HEADING));
 			CFont::SetScale(MENU_X(MENU_TEXT_SIZE_X = BIGTEXT_X_SCALE), MENU_Y(MENU_TEXT_SIZE_Y = BIGTEXT_Y_SCALE));
 			CFont::SetCentreOn();
@@ -1605,6 +1668,11 @@ CMenuManager::Draw()
 			case MENUACTION_MOUSESTEER:
 				rightText = TheText.Get(CVehicle::m_bDisableMouseSteering ? "FEM_OFF" : "FEM_ON");
 				break;
+			case MENUACTION_PAUSE_SAVE:
+#ifdef CUSTOM_FRONTEND_OPTIONS
+				isOptionDisabled = !CanSaveFromPauseMenu();
+#endif
+				break;
 #ifdef CUSTOM_FRONTEND_OPTIONS
 			case MENUACTION_CFO_DYNAMIC:
 			case MENUACTION_CFO_SELECT:
@@ -1718,21 +1786,26 @@ CMenuManager::Draw()
 			if (!m_bRenderGameInMenu)
 #endif
 			if (i == m_nCurrOption && itemsAreSelectable) {
+				bool isPauseSaveDisabled = aScreens[m_nCurrScreen].m_aEntries[i].m_Action == MENUACTION_PAUSE_SAVE && !CanSaveFromPauseMenu();
+				CRGBA highlightColor = isPauseSaveDisabled
+					? CRGBA(120, 120, 120, FadeIn(45))
+					: CRGBA(SELECTION_HIGHLIGHTBG_COLOR.r, SELECTION_HIGHLIGHTBG_COLOR.g, SELECTION_HIGHLIGHTBG_COLOR.b, FadeIn(SELECTION_HIGHLIGHTBG_COLOR.a));
 #ifdef PS2_LIKE_MENU
 				CSprite2d::DrawRect(CRect(MENU_X_LEFT_ALIGNED(29.0f), MENU_Y(bitAboveNextItemY),
 											MENU_X_RIGHT_ALIGNED(29.0f), MENU_Y(usableLineHeight + nextItemY)),
-											CRGBA(SELECTION_HIGHLIGHTBG_COLOR.r, SELECTION_HIGHLIGHTBG_COLOR.g, SELECTION_HIGHLIGHTBG_COLOR.b, FadeIn(SELECTION_HIGHLIGHTBG_COLOR.a)));
+											highlightColor);
 #else
 				// We keep stretching, because we also stretch background image and we want that bar to be aligned with borders of background
 				CSprite2d::DrawRect(CRect(StretchX(10.0f), MENU_Y(bitAboveNextItemY),
 					SCREEN_STRETCH_FROM_RIGHT(11.0f), MENU_Y(usableLineHeight + nextItemY)),
-					CRGBA(SELECTION_HIGHLIGHTBG_COLOR.r, SELECTION_HIGHLIGHTBG_COLOR.g, SELECTION_HIGHLIGHTBG_COLOR.b, FadeIn(SELECTION_HIGHLIGHTBG_COLOR.a)));
+					highlightColor);
 #endif
 			}
 
 			CFont::SetColor(CRGBA(0, 0, 0, FadeIn(90)));
 
 			// Button and it's shadow
+			bool isPauseSaveDisabled = aScreens[m_nCurrScreen].m_aEntries[i].m_Action == MENUACTION_PAUSE_SAVE && !CanSaveFromPauseMenu();
 			for(int textLayer = 0; textLayer < 2; textLayer++) {
 				if (!CFont::Details.centre)
 					CFont::SetRightJustifyOff();
@@ -1754,7 +1827,9 @@ CMenuManager::Draw()
 
 					CFont::PrintString(MENU_X_RIGHT_ALIGNED(columnWidth - textLayer), itemY, rightText);
 				}
-				if (i == m_nCurrOption && itemsAreSelectable){
+				if (isPauseSaveDisabled) {
+					CFont::SetColor(CRGBA(DARKMENUOPTION_COLOR.r, DARKMENUOPTION_COLOR.g, DARKMENUOPTION_COLOR.b, FadeIn(255)));
+				} else if (i == m_nCurrOption && itemsAreSelectable){
 					CFont::SetColor(CRGBA(SELECTEDMENUOPTION_COLOR.r, SELECTEDMENUOPTION_COLOR.g, SELECTEDMENUOPTION_COLOR.b, FadeIn(255)));
 				} else {
 					CFont::SetColor(CRGBA(MENUOPTION_COLOR.r, MENUOPTION_COLOR.g, MENUOPTION_COLOR.b, FadeIn(255)));
@@ -1911,6 +1986,24 @@ CMenuManager::Draw()
 		}
 		break;
 #endif
+	}
+
+	if (m_nCurrScreen == MENUPAGE_PAUSE_MENU &&
+		aScreens[m_nCurrScreen].m_aEntries[m_nCurrOption].m_Action == MENUACTION_PAUSE_SAVE) {
+		const char *reason = nil;
+		if (!CanSaveFromPauseMenu(&reason) && reason) {
+			wchar reasonUnicode[64];
+			AsciiToUnicode(reason, reasonUnicode);
+			CFont::SetCentreOn();
+			CFont::SetScale(MENU_X(SMALLESTTEXT_X_SCALE), MENU_Y(SMALLESTTEXT_Y_SCALE));
+			CFont::SetFontStyle(FONT_LOCALE(FONT_BANK));
+			CFont::SetDropShadowPosition(1);
+			CFont::SetDropColor(CRGBA(0, 0, 0, FadeIn(255)));
+			CFont::SetColor(CRGBA(255, 255, 255, FadeIn(255)));
+			CFont::PrintString(MENU_X_LEFT_ALIGNED(320.0f), SCREEN_SCALE_FROM_BOTTOM(42.0f), reasonUnicode);
+			CFont::SetDropShadowPosition(0);
+			CFont::SetRightJustifyOff();
+		}
 	}
 
 	if (m_nCurrScreen == MENUPAGE_CONTROLLER_SETTINGS)
@@ -3663,7 +3756,7 @@ CMenuManager::LoadAllTextures()
 		RwTexture *firstTile;
 		if (!menuOptionAdded && (firstTile = RwTextureRead(MapFilenames[i][0], MapFilenames[i][1]))) {
 			RwTextureDestroy(firstTile);
-			FrontendOptionSetCursor(MENUPAGE_PAUSE_MENU, 2, false);
+			FrontendOptionSetCursor(MENUPAGE_PAUSE_MENU, 3, false);
 			FrontendOptionAddBuiltinAction("FEG_MAP", MENUACTION_CHANGEMENU, MENUPAGE_MAP, SAVESLOT_NONE);
 			menuOptionAdded = true;
 		}
@@ -4835,6 +4928,12 @@ CMenuManager::ProcessButtonPresses(void)
 					DMAudio.PlayFrontEndSound(SOUND_FRONTEND_MENU_SETTING_CHANGE, 0);
 				}
 			}
+		} else if (option == MENUACTION_PAUSE_SAVE) {
+			if (CanSaveFromPauseMenu()) {
+				DMAudio.PlayFrontEndSound(SOUND_FRONTEND_MENU_NEW_PAGE, 0);
+			} else {
+				DMAudio.PlayFrontEndSound(SOUND_FRONTEND_FAIL, 0);
+			}
 		} else if (option != MENUACTION_CHANGEMENU && option != MENUACTION_BRIGHTNESS && option != MENUACTION_DRAWDIST
 			&& option != MENUACTION_MUSICVOLUME && option != MENUACTION_SFXVOLUME
 			&& option != MENUACTION_CHECKSAVE && option != MENUACTION_UNK24
@@ -5011,8 +5110,21 @@ CMenuManager::ProcessButtonPresses(void)
 					break;
 				case MENUACTION_MEMCARDSAVECONFIRM:
 					return;
+				case MENUACTION_PAUSE_SAVE:
+					if (CanSaveFromPauseMenu()) {
+						m_bSaveMenuFromPause = true;
+						PcSaveHelper.PopulateSlotInfo();
+						ChangeScreen(MENUPAGE_CHOOSE_SAVE_SLOT, 0, true, true);
+					}
+					break;
 				case MENUACTION_RESUME_FROM_SAVEZONE:
-					RequestFrontEndShutDown();
+					if (m_nCurrScreen == MENUPAGE_CHOOSE_SAVE_SLOT && m_bSaveMenuFromPause) {
+						m_bSaveMenuFromPause = false;
+						ChangeScreen(MENUPAGE_PAUSE_MENU, FindPauseSaveOption(), true, true);
+					} else {
+						m_bSaveMenuFromPause = false;
+						RequestFrontEndShutDown();
+					}
 					break;
 				case MENUACTION_MPMAP_LIBERTY:
 				case MENUACTION_MPMAP_REDLIGHT:
@@ -5277,6 +5389,11 @@ CMenuManager::ProcessButtonPresses(void)
 #else
 		else if (m_nCurrScreen == MENUPAGE_CHOOSE_SAVE_SLOT) {
 #endif
+			if (m_bSaveMenuFromPause) {
+				m_bSaveMenuFromPause = false;
+				ChangeScreen(MENUPAGE_PAUSE_MENU, FindPauseSaveOption(), true, true);
+				return;
+			}
 			RequestFrontEndShutDown();
 		}
 		// It's now in ThingsToDoBeforeGoingBack()
@@ -5671,6 +5788,7 @@ CMenuManager::ShutdownJustMenu()
 	glfwSetInputMode(PSGLOBAL(window), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 #endif
 	m_bMenuActive = false;
+	m_bSaveMenuFromPause = false;
 	CTimer::EndUserPause();
 }
 
@@ -5753,6 +5871,7 @@ CMenuManager::SwitchMenuOnAndOff()
 	// Just entered the save/safe zone
 	if (m_bSaveMenuActive && !m_bQuitGameNoCD) {
 		m_bSaveMenuActive = false;
+		m_bSaveMenuFromPause = false;
 		m_bMenuActive = true;
 		CTimer::StartUserPause();
 #ifdef PS2_SAVE_DIALOG

@@ -381,6 +381,7 @@ enum eMenuAction
 	MENUACTION_UNK112,
 	MENUACTION_REJECT_RETRY,
 	MENUACTION_UNK114,
+	MENUACTION_PAUSE_SAVE,
 //#ifdef ANISOTROPIC_FILTERING
 //	MENUACTION_MIPMAPS,
 //	MENUACTION_TEXTURE_FILTERING,
@@ -718,6 +719,7 @@ public:
 	static const int32 NO_START_UP_SAVE_SLOT = -1;
 	static int32 m_nStartUpSaveSlot;
 	static bool m_bShutDownFrontEndRequested;
+	static bool m_bSaveMenuFromPause;
 	static bool m_PrefsAllowNastyGame;
 	
 	static uint8 m_PrefsStereoMono;
@@ -829,6 +831,7 @@ public:
 	// Those are either inlined in game, not in function yet, or I can't believe that they're not inlined.
 	// Names were made up by me.
 	void ThingsToDoBeforeGoingBack();
+	bool CanSaveFromPauseMenu(const char **reasonOut = nil) const;
 	void ScrollUpListByOne();
 	void ScrollDownListByOne();
 	void PageUpList(bool);
