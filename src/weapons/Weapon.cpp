@@ -1218,7 +1218,12 @@ CWeapon::FireShotgun(CEntity *shooter, CVector *fireSource)
 	if ( shooter->IsPed() && ((CPed*)shooter)->m_pPointGunAt != nil )
 	{
 		CEntity *threatAttack = ((CPed*)shooter)->m_pPointGunAt;
-		shooterAngle = CGeneral::GetAngleBetweenPoints(threatAttack->GetPosition().x, threatAttack->GetPosition().y,
+		CVector targetPos;
+		if ( threatAttack->IsPed() )
+			((CPed*)threatAttack)->m_pedIK.GetComponentPosition(targetPos, PED_MID);
+		else
+			targetPos = threatAttack->GetPosition();
+		shooterAngle = CGeneral::GetAngleBetweenPoints(targetPos.x, targetPos.y,
 														(*fireSource).x, (*fireSource).y);
 	}
 	else
@@ -1235,7 +1240,7 @@ CWeapon::FireShotgun(CEntity *shooter, CVector *fireSource)
 		CColPoint point;
 		CEntity *victim;
 
-		if ( shooter == FindPlayerPed() && TheCamera.Cams[0].Using3rdPersonMouseCam() )
+		if ( shooter == FindPlayerPed() && TheCamera.Cams[0].Using3rdPersonMouseCam() && ((CPed*)shooter)->m_pPointGunAt == nil )
 		{
 			CVector Left;
 #ifdef FREE_CAM
@@ -1272,8 +1277,13 @@ CWeapon::FireShotgun(CEntity *shooter, CVector *fireSource)
 					DoDoomAiming(shooter, fireSource, &target);
 				else
 				{
-					float distToTarget = (shooterPed->m_pPointGunAt->GetPosition() - (*fireSource)).Magnitude2D();
-					target.z += info->m_fRange / distToTarget * (shooterPed->m_pPointGunAt->GetPosition().z - target.z);
+					CVector targetPos;
+					if ( shooterPed->m_pPointGunAt->IsPed() )
+						((CPed*)shooterPed->m_pPointGunAt)->m_pedIK.GetComponentPosition(targetPos, PED_MID);
+					else
+						targetPos = shooterPed->m_pPointGunAt->GetPosition();
+					float distToTarget = Max((targetPos - (*fireSource)).Magnitude2D(), 0.01f);
+					target.z += info->m_fRange / distToTarget * (targetPos.z - target.z);
 				}
 			}
 
