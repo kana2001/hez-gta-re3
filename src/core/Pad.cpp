@@ -1649,7 +1649,7 @@ CControllerState CPad::GetStateForScripts(void)
 		state.Cross = NewState.RightShoulder2;	// accelerate
 		state.Square = NewState.LeftShoulder2;	// brake
 		state.RightShoulder1 = NewState.Cross;	// handbrake
-		state.LeftShoulder1 = NewState.DPadRight;	// radio
+		state.LeftShoulder1 = Max(NewState.DPadLeft, NewState.DPadRight);	// radio
 		state.LeftShoulder2 = NewState.LeftShoulder1;	// look left
 		state.RightShoulder2 = NewState.RightShoulder1;	// look right
 		state.RightShock = NewState.DPadDown;	// sub-missions, since R3 looks behind
@@ -2410,6 +2410,27 @@ bool CPad::ChangeStationJustDown(void)
 
 	return false;
 }
+
+#ifdef RADIO_SCROLL_TO_PREV_STATION
+bool CPad::ChangeStationPrevJustDown(void)
+{
+	if ( ArePlayerControlsDisabled() )
+		return false;
+
+	if ( GetSetupInUse() == CONTROLLER_SETUP_GTA4 && NewState.DPadLeft && !OldState.DPadLeft )
+		return true;
+
+	if ( GetMouseWheelDownJustDown() || GetMouseWheelUpJustDown() ) {
+		int scrollNext = ControlsManager.GetControllerKeyAssociatedWithAction(VEHICLE_CHANGE_RADIO_STATION, MOUSE);
+		int scrollPrev = scrollNext == rsMOUSEWHEELUPBUTTON ? rsMOUSEWHEELDOWNBUTTON : scrollNext == rsMOUSEWHEELDOWNBUTTON ? rsMOUSEWHEELUPBUTTON : -1;
+
+		if ( scrollPrev != -1 && !ControlsManager.IsAnyVehicleActionAssignedToMouseKey(scrollPrev) )
+			return scrollPrev == rsMOUSEWHEELUPBUTTON ? GetMouseWheelUpJustDown() : GetMouseWheelDownJustDown();
+	}
+
+	return false;
+}
+#endif
 
 
 bool CPad::CycleWeaponLeftJustDown(void)

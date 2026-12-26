@@ -275,6 +275,9 @@ public:
 	bool CycleCameraModeUpJustDown(void);
 	bool CycleCameraModeDownJustDown(void);
 	bool ChangeStationJustDown(void);
+#ifdef RADIO_SCROLL_TO_PREV_STATION
+	bool ChangeStationPrevJustDown(void);
+#endif
 	bool CycleWeaponLeftJustDown(void);
 	bool CycleWeaponRightJustDown(void);
 	bool GetTarget(void);
