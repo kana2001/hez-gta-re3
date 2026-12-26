@@ -818,18 +818,25 @@ CPlayerPed::EvaluateNeighbouringTarget(CEntity *candidate, CEntity **targetPtr, 
 	CVector distVec = candidate->GetPosition() - GetPosition();
 	if (distVec.Magnitude2D() <= distLimit) {
 		if (!DoesTargetHaveToBeBroken(candidate->GetPosition(), GetWeapon())) {
+			float angleBetweenUs;
+			if (CMenuManager::m_ControlMethod == CONTROL_ENHANCED) {
+				angleBetweenUs = CGeneral::GetATanOfXY(candidate->GetPosition().x - TheCamera.GetPosition().x,
+					candidate->GetPosition().y - TheCamera.GetPosition().y);
+				angleBetweenUs = CGeneral::LimitRadianAngle(angleBetweenUs - angleOffset);
+			} else {
 #ifdef VC_PED_PORTS
-			float angleBetweenUs = CGeneral::GetATanOfXY(candidate->GetPosition().x - TheCamera.GetPosition().x,
-															candidate->GetPosition().y - TheCamera.GetPosition().y);
+				angleBetweenUs = CGeneral::GetATanOfXY(candidate->GetPosition().x - TheCamera.GetPosition().x,
+																candidate->GetPosition().y - TheCamera.GetPosition().y);
 #else
-			float angleBetweenUs = CGeneral::GetATanOfXY(distVec.x, distVec.y);
+				angleBetweenUs = CGeneral::GetATanOfXY(distVec.x, distVec.y);
 #endif
-			angleBetweenUs = CGeneral::LimitAngle(angleBetweenUs - angleOffset);
+				angleBetweenUs = CGeneral::LimitAngle(angleBetweenUs - angleOffset);
+			}
 			float closeness;
 			if (lookToLeft) {
 				closeness = angleBetweenUs > 0.0f ? -Abs(angleBetweenUs) : -100000.0f;
 			} else {
-				closeness = angleBetweenUs > 0.0f ? -100000.0f : -Abs(angleBetweenUs);
+				closeness = angleBetweenUs < 0.0f ? -Abs(angleBetweenUs) : -100000.0f;
 			}
 
 			if (closeness > *lastCloseness) {
@@ -871,11 +878,16 @@ CPlayerPed::FindNextWeaponLockOnTarget(CEntity *previousTarget, bool lookToLeft)
 	// nextTarget = nil; // duplicate
 	float lastCloseness = -10000.0f;
 	// CGeneral::GetATanOfXY(GetForward().x, GetForward().y); // unused
+	CVector distVec;
+	if (CMenuManager::m_ControlMethod == CONTROL_ENHANCED) {
+		distVec = previousTarget->GetPosition() - TheCamera.GetPosition();
+	} else {
 #ifdef VC_PED_PORTS
-	CVector distVec = previousTarget->GetPosition() - TheCamera.GetPosition();
+		distVec = previousTarget->GetPosition() - TheCamera.GetPosition();
 #else
-	CVector distVec = previousTarget->GetPosition() - GetPosition();
+		distVec = previousTarget->GetPosition() - GetPosition();
 #endif
+	}
 	float referenceBeta = CGeneral::GetATanOfXY(distVec.x, distVec.y);
 
 	for (int h = CPools::GetPedPool()->GetSize() - 1; h >= 0; h--) {
@@ -1118,10 +1130,14 @@ CPlayerPed::ProcessPlayerWeapon(CPad *padUsed)
 				if (rightStickMoved || mouseMoved) {
 					s_bEnhancedFreeAimOverride = true;
 					ClearWeaponTarget();
-				} else if (padUsed->GetSetupInUse() != CONTROLLER_SETUP_GTA4) {
-					if (padUsed->ShiftTargetLeftJustDown())
+				} else {
+					bool shiftLeft = padUsed->GetDPadLeftJustDown() ||
+						(padUsed->GetSetupInUse() != CONTROLLER_SETUP_GTA4 && padUsed->ShiftTargetLeftJustDown());
+					bool shiftRight = padUsed->GetDPadRightJustDown() ||
+						(padUsed->GetSetupInUse() != CONTROLLER_SETUP_GTA4 && padUsed->ShiftTargetRightJustDown());
+					if (shiftLeft)
 						FindNextWeaponLockOnTarget(m_pPointGunAt, true);
-					if (padUsed->ShiftTargetRightJustDown())
+					else if (shiftRight)
 						FindNextWeaponLockOnTarget(m_pPointGunAt, false);
 				}
 			} else {
