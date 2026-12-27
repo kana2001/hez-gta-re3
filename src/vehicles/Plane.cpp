@@ -93,6 +93,18 @@ CPlane::CPlane(int32 id, uint8 CreatedBy)
 
 CPlane::~CPlane()
 {
+#ifdef FIX_BUGS
+	if(this == pDrugRunCesna){
+		pDrugRunCesna = nil;
+		if(CesnaMissionStatus == CESNA_STATUS_FLYING)
+			CesnaMissionStatus = CESNA_STATUS_NONE;
+	}
+	if(this == pDropOffCesna){
+		pDropOffCesna = nil;
+		if(DropOffCesnaMissionStatus == CESNA_STATUS_FLYING)
+			DropOffCesnaMissionStatus = CESNA_STATUS_NONE;
+	}
+#endif
 	DeleteRwObject();
 }
 
@@ -655,6 +667,11 @@ CPlane::InitPlanes(void)
 	int i;
 
 	CesnaMissionStatus = CESNA_STATUS_NONE;
+#ifdef FIX_BUGS
+	pDrugRunCesna = nil;
+	DropOffCesnaMissionStatus = CESNA_STATUS_NONE;
+	pDropOffCesna = nil;
+#endif
 
 	// Jumbo
 	if(pPathNodes == nil){
@@ -927,7 +944,7 @@ CPlane::TestRocketCollision(CVector *rocketPos)
 void
 CPlane::CreateIncomingCesna(void)
 {
-	if(CesnaMissionStatus == CESNA_STATUS_FLYING){
+	if(CesnaMissionStatus == CESNA_STATUS_FLYING && pDrugRunCesna){
 		CWorld::Remove(pDrugRunCesna);
 		delete pDrugRunCesna;
 		pDrugRunCesna = nil;
@@ -949,7 +966,7 @@ CPlane::CreateIncomingCesna(void)
 void
 CPlane::CreateDropOffCesna(void)
 {
-	if(DropOffCesnaMissionStatus == CESNA_STATUS_FLYING){
+	if(DropOffCesnaMissionStatus == CESNA_STATUS_FLYING && pDropOffCesna){
 		CWorld::Remove(pDropOffCesna);
 		delete pDropOffCesna;
 		pDropOffCesna = nil;
