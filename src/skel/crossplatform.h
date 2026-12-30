@@ -59,7 +59,11 @@ int _caserename(const char *old_filename, const char *new_filename);
 #ifdef RW_GL3
 typedef struct
 {
+#ifndef PSP2
     GLFWwindow* window;
+#else
+    void*       window;
+#endif
     RwBool		fullScreen;
     RwV2d		lastMousePos;
     double      mouseWheel; // glfw doesn't cache it
@@ -96,6 +100,12 @@ extern RwUInt32 gGameState;
 
 RwBool IsForegroundApp();
 
+#ifdef PSP2
+#ifndef PATH_MAX
+#define PATH_MAX 1024
+#endif
+#endif
+
 #ifndef MAX_PATH
     #if !defined _WIN32 || defined __MINGW32__
     #define MAX_PATH PATH_MAX
@@ -131,7 +141,9 @@ void GetLocalTime_CP(SYSTEMTIME* out);
 #include <dirent.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+#ifndef PSP2
 #include <langinfo.h>
+#endif
 #include <unistd.h>
 
 typedef void* HANDLE;

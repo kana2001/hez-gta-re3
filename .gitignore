@@ -361,3 +361,8 @@ codewarrior/Release/
 codewarrior/Debug/
 
 src/extras/GitSHA1.cpp
+
+# PS Vita build artifacts and auto-fetched vendor libraries
+build_vita/
+vendor/vitaGL/
+vendor/librw-vita/

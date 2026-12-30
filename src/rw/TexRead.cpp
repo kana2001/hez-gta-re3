@@ -183,8 +183,13 @@ GetGPUcaps(GPUcaps *caps)
 	caps->dxtSupport = 0;
 	// TODO: more later
 #ifdef RW_GL3
+#ifdef PSP2
+	caps->subplatform = 1;
+	caps->dxtSupport = 1;
+#else
 	caps->subplatform = rw::gl3::gl3Caps.gles;
 	caps->dxtSupport = rw::gl3::gl3Caps.dxtSupported;
+#endif
 #endif
 #ifdef RW_D3D9
 	caps->dxtSupport = 1;	// TODO, probably
@@ -363,7 +368,7 @@ CreateTxdImageForVideoCard()
 		return false;
 	}
 
-#ifdef RW_GL3
+#if defined(RW_GL3) && !defined(PSP2)
 	// so we can read back DXT with GLES
 	// only works for textures that are not yet loaded
 	// so let's hope that is the case for all
@@ -381,7 +386,12 @@ CreateTxdImageForVideoCard()
 
 	int32 i;
 	for (i = 0; i < TXDSTORESIZE; i++) {
+#ifdef PSP2
+		if ((i & 15) == 0 || i == TXDSTORESIZE - 1)
+			ConvertingTexturesScreen(i, TXDSTORESIZE, "CVT_MSG");
+#else
 		ConvertingTexturesScreen(i, TXDSTORESIZE, "CVT_MSG");
+#endif
 
 		if (CTxdStore::GetSlot(i) != nil && CStreaming::IsObjectInCdImage(i + STREAM_OFFSET_TXD)) {
 #ifdef FIX_BUGS
@@ -406,7 +416,7 @@ CreateTxdImageForVideoCard()
 					delete []buf;
 					delete pDir;
 					CStreaming::RemoveTxd(i);
-#ifdef RW_GL3
+#if defined(RW_GL3) && !defined(PSP2)
 					rw::gl3::needToReadBackTextures = false;
 #endif
 					return false;
@@ -441,7 +451,7 @@ CreateTxdImageForVideoCard()
 	RwStreamClose(img, nil);
 	delete []buf;
 
-#ifdef RW_GL3
+#if defined(RW_GL3) && !defined(PSP2)
 	rw::gl3::needToReadBackTextures = false;
 #endif
 

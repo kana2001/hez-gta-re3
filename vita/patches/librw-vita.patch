@@ -1,0 +1,369 @@
+diff --git a/src/gl/gl3device.cpp b/src/gl/gl3device.cpp
+index bab23d9..b643c04 100644
+--- a/src/gl/gl3device.cpp
++++ b/src/gl/gl3device.cpp
+@@ -22,10 +22,11 @@ extern "C"{
+ 
+ #define PLUGIN_ID 0
+ 
+-uint16_t *gIndicesIm2DPtr[2];
+-uint16_t *gIndicesIm3DPtr[2];
+-float *gVertexBufferIm2DPtr[2];
+-float *gVertexBufferIm3DPtr[2];
++#define IM_RING_SLOTS 4
++uint16_t *gIndicesIm2DPtr[IM_RING_SLOTS];
++uint16_t *gIndicesIm3DPtr[IM_RING_SLOTS];
++float *gVertexBufferIm2DPtr[IM_RING_SLOTS];
++float *gVertexBufferIm3DPtr[IM_RING_SLOTS];
+ 
+ uint16_t *gConstIndices;
+ float *gVertexBufferIm2D;
+@@ -155,6 +156,9 @@ Shader *defaultShader;
+ //static bool32 stateDirty = 1;
+ static bool32 sceneDirty = 1;
+ static bool32 objectDirty = 1;
++static bool32 worldDirty = 1;
++static bool32 matDirty = 1;
++static float uniformVP[16];
+ 
+ struct RwRasterStateCache {
+ 	Raster *raster;
+@@ -973,6 +977,7 @@ setWorldMatrix(Matrix *mat)
+ {
+ 	convMatrix(&uniformObject.world, mat);
+ 	objectDirty = 1;
++	worldDirty = 1;
+ }
+ 
+ int32
+@@ -1066,22 +1071,14 @@ float surfPropsCache[4];
+ void
+ setMaterial(const RGBA &color, const SurfaceProperties &surfaceprops)
+ {
+-	//bool force = lastShaderUploaded != currentShader;
+-	//if(force || !equal(shaderState.matColor, color)){
+-		convColor(&matColorCache, &color);
+-		shaderState.matColor = color;
+-	//}
+-
+-	//if(force ||
+-	//   shaderState.surfProps.ambient != surfaceprops.ambient ||
+-	//   shaderState.surfProps.specular != surfaceprops.specular ||
+-	//   shaderState.surfProps.diffuse != surfaceprops.diffuse){
+-		surfPropsCache[0] = surfaceprops.ambient;
+-		surfPropsCache[1] = surfaceprops.specular;
+-		surfPropsCache[2] = surfaceprops.diffuse;
+-		surfPropsCache[3] = 0.0f;
+-		shaderState.surfProps = surfaceprops;
+-	//}
++	convColor(&matColorCache, &color);
++	shaderState.matColor = color;
++	surfPropsCache[0] = surfaceprops.ambient;
++	surfPropsCache[1] = surfaceprops.specular;
++	surfPropsCache[2] = surfaceprops.diffuse;
++	surfPropsCache[3] = 0.0f;
++	shaderState.surfProps = surfaceprops;
++	matDirty = 1;
+ }
+ 
+ void
+@@ -1089,37 +1086,56 @@ flushCache(void)
+ {
+ 	flushGlRenderState();
+ 
+-	glUniform4fv(U(u_matColor), 1, &matColorCache.red);
+-	glUniform4fv(U(u_surfProps), 1, surfPropsCache);
+-		
+-	// TODO: this is probably a stupid way to do it without UBOs
+-	if(lastShaderUploaded != currentShader){
++	bool shaderChanged = (lastShaderUploaded != currentShader);
++	if(shaderChanged){
+ 		lastShaderUploaded = currentShader;
+ 		objectDirty = 1;
+-		sceneDirty = 1;
+-		//stateDirty = 1;
++		worldDirty = 1;
++		matDirty = 1;
+ 
+ 		int i;
+ 		for(i = 0; i < RWGL_NUM_STATES; i++)
+ 			uniformStateDirty[i] = true;
+ 	}
++
++	if(matDirty){
++		GLint locMat = U(u_matColor);
++		if(locMat != -1)
++			glUniform4fv(locMat, 1, &matColorCache.red);
++		GLint locSurf = U(u_surfProps);
++		if(locSurf != -1)
++			glUniform4fv(locSurf, 1, surfPropsCache);
++		if(locMat != -1 || locSurf != -1)
++			matDirty = 0;
++	}
+ 	
+ 	if(sceneDirty){
+-		float wv[16], wvp[16];
+-		matmul4_neon((float *)uniformScene.view, (float *)&uniformObject.world, (float *)wv);
+-		matmul4_neon((float *)uniformScene.proj, (float *)wv, (float *)wvp);
+-		glUniformMatrix4fv(U(u_wvp), 1, 0, (float*)wvp);
++		matmul4_neon((float *)uniformScene.proj, (float *)uniformScene.view, uniformVP);
++		sceneDirty = 0;
++		worldDirty = 1;
++	}
++
++	GLint locWvp = U(u_wvp);
++	if(worldDirty && locWvp != -1){
++		float wvp[16];
++		matmul4_neon(uniformVP, (float *)&uniformObject.world, (float *)wvp);
++		glUniformMatrix4fv(locWvp, 1, 0, (float*)wvp);
++		worldDirty = 0;
+ 	}
+ 
+ 	if(objectDirty){
+-		glUniformMatrix4fv(U(u_world), 1, 0, (float*)&uniformObject.world);
+-		
+-		glUniform4fv(U(u_ambLight), 1, (float*)&uniformObject.ambLight);
+-		glUniform4fv(U(u_lightParams), MAX_LIGHTS, (float*)uniformObject.lightParams);
+-		//glUniform4fv(U(u_lightPosition), MAX_LIGHTS, (float*)uniformObject.lightPosition);
+-		glUniform4fv(U(u_lightDirection), MAX_LIGHTS, (float*)uniformObject.lightDirection);
+-		glUniform4fv(U(u_lightColor), MAX_LIGHTS, (float*)uniformObject.lightColor);
+-		objectDirty = 0;
++		GLint locWorld = U(u_world);
++		if(locWorld != -1)
++			glUniformMatrix4fv(locWorld, 1, 0, (float*)&uniformObject.world);
++		GLint locAmb = U(u_ambLight);
++		if(locAmb != -1){
++			glUniform4fv(locAmb, 1, (float*)&uniformObject.ambLight);
++			glUniform4fv(U(u_lightParams), MAX_LIGHTS, (float*)uniformObject.lightParams);
++			glUniform4fv(U(u_lightDirection), MAX_LIGHTS, (float*)uniformObject.lightDirection);
++			glUniform4fv(U(u_lightColor), MAX_LIGHTS, (float*)uniformObject.lightColor);
++		}
++		if(locWorld != -1 || locAmb != -1)
++			objectDirty = 0;
+ 	}
+ 
+ //	if(stateDirty){
+@@ -1284,12 +1300,6 @@ beginUpdate(Camera *cam)
+ 
+ 	setFrameBuffer(cam);
+ 
+-	ImIdx = (ImIdx + 1) % 2;
+-	gVertexBufferIm2D = gVertexBufferIm2DPtr[ImIdx];
+-	gVertexBufferIm3D = gVertexBufferIm3DPtr[ImIdx];
+-	gIndicesIm2D = gIndicesIm2DPtr[ImIdx];
+-	gIndicesIm3D = gIndicesIm3DPtr[ImIdx];
+-	
+ 	int w, h;
+ 	if(cam->frameBuffer->type == Raster::CAMERA){
+ #ifdef LIBRW_SDL2
+@@ -1319,7 +1329,7 @@ endUpdate(Camera *cam)
+ static void
+ clearCamera(Camera *cam, RGBA *col, uint32 mode)
+ {
+-	/*RGBAf colf;
++	RGBAf colf;
+ 	int mask;
+ 
+ 	convColor(&colf, col);
+@@ -1331,7 +1341,7 @@ clearCamera(Camera *cam, RGBA *col, uint32 mode)
+ 		mask |= GL_DEPTH_BUFFER_BIT;
+ 	glDepthMask(GL_TRUE);
+ 	glClear((GLbitfield)mask);
+-	glDepthMask(rwStateCache.zwrite);*/
++	glDepthMask(rwStateCache.zwrite);
+ }
+ 
+ static void
+@@ -1347,6 +1357,11 @@ showRaster(Raster *raster, uint32 flags)
+ 		vglWaitVblankStart(GL_FALSE);
+ #endif
+ 	vglSwapBuffers(GL_FALSE);
++	ImIdx = (ImIdx + 1) % IM_RING_SLOTS;
++	gVertexBufferIm2D = gVertexBufferIm2DPtr[ImIdx];
++	gVertexBufferIm3D = gVertexBufferIm3DPtr[ImIdx];
++	gIndicesIm2D = gIndicesIm2DPtr[ImIdx];
++	gIndicesIm3D = gIndicesIm3DPtr[ImIdx];
+ }
+ 
+ static bool32
+@@ -1515,14 +1530,12 @@ openGLFW(EngineOpenParams *openparams)
+ 	glGlobals.winHeight = openparams->height;
+ 	glGlobals.winTitle = openparams->windowtitle;
+ 
+-	gVertexBufferIm2DPtr[0] = (float*)malloc(0x500000);
+-	gVertexBufferIm2DPtr[1] = (float*)malloc(0x500000);
+-	gVertexBufferIm3DPtr[0] = (float*)malloc(0x1800000);
+-	gVertexBufferIm3DPtr[1] = (float*)malloc(0x1800000);
+-	gIndicesIm2DPtr[0]   = (uint16_t*)malloc(0x600000);
+-	gIndicesIm2DPtr[1]   = (uint16_t*)malloc(0x600000);
+-	gIndicesIm3DPtr[0]   = (uint16_t*)malloc(0x1800000);
+-	gIndicesIm3DPtr[1]   = (uint16_t*)malloc(0x1800000);
++	for (int i = 0; i < IM_RING_SLOTS; i++) {
++		gVertexBufferIm2DPtr[i] = (float*)malloc(0x280000);
++		gVertexBufferIm3DPtr[i] = (float*)malloc(0x600000);
++		gIndicesIm2DPtr[i]      = (uint16_t*)malloc(0x200000);
++		gIndicesIm3DPtr[i]      = (uint16_t*)malloc(0x600000);
++	}
+ 
+ 	gConstIndices = (uint16_t*)malloc(sizeof(uint16_t) * 0xFFFF);
+ 	
+@@ -1536,11 +1549,9 @@ openGLFW(EngineOpenParams *openparams)
+ 	}
+ #ifdef PSP2_USE_SHADER_COMPILER
+ 	vglSetupRuntimeShaderCompiler(SHARK_OPT_UNSAFE, SHARK_ENABLE, SHARK_ENABLE, SHARK_ENABLE);
+-#else
+-	vglEnableRuntimeShaderCompiler(GL_FALSE);
+ #endif
+-	vglInitExtended(0, 960, 544, 0x800000, SCE_GXM_MULTISAMPLE_4X);
+-	vglUseVram(GL_TRUE);
++	vglInitExtended(0, 960, 544, 0x800000, SCE_GXM_MULTISAMPLE_NONE);
++	vglUseExtraMem(GL_TRUE);
+ 	makeVideoModeList();
+ 
+ 	return 1;
+diff --git a/src/gl/gl3immed.cpp b/src/gl/gl3immed.cpp
+index 4425eff..0fb404f 100644
+--- a/src/gl/gl3immed.cpp
++++ b/src/gl/gl3immed.cpp
+@@ -129,7 +129,7 @@ im2DRenderPrimitive(PrimitiveType primType, void *vertices, int32 numVertices)
+ 	vglIndexPointerMapped(gConstIndices);
+ 	gVertexBufferIm2D += numVertices*(sizeof(Im2DVertex)/sizeof(float));
+ 	
+-	vglDrawObjects(primTypeMap[primType], numVertices, GL_FALSE);
++	vglDrawObjects(primTypeMap[primType], numVertices);
+ 	
+ }
+ 
+@@ -163,7 +163,7 @@ im2DRenderIndexedPrimitive(PrimitiveType primType,
+ 	vglVertexAttribPointerMapped(0, gVertexBufferIm2D);
+ 	gVertexBufferIm2D += numVertices*(sizeof(Im2DVertex)/sizeof(float));
+ 		
+-	vglDrawObjects(primTypeMap[primType], numIndices, GL_FALSE);
++	vglDrawObjects(primTypeMap[primType], numIndices);
+ }
+ 
+ 
+@@ -243,7 +243,7 @@ im3DRenderPrimitive(PrimitiveType primType)
+ 	vglIndexPointerMapped(gConstIndices);
+ 	vglVertexAttribPointerMapped(0, gVertexBufferIm3D);
+ 	gVertexBufferIm3D += num3DVertices*(sizeof(Im3DVertex)/sizeof(float));
+-	vglDrawObjects(primTypeMap[primType], num3DVertices, GL_FALSE);
++	vglDrawObjects(primTypeMap[primType], num3DVertices);
+ }
+ 
+ void
+@@ -255,7 +255,7 @@ im3DRenderIndexedPrimitive(PrimitiveType primType, void *indices, int32 numIndic
+ 	vglVertexAttribPointerMapped(0, gVertexBufferIm3D);
+ 	gVertexBufferIm3D += num3DVertices*(sizeof(Im3DVertex)/sizeof(float));
+ 	gIndicesIm3D += numIndices;
+-	vglDrawObjects(primTypeMap[primType], numIndices, GL_FALSE);
++	vglDrawObjects(primTypeMap[primType], numIndices);
+ }
+ 
+ void
+diff --git a/src/gl/gl3raster.cpp b/src/gl/gl3raster.cpp
+index ae2c8f6..a577b8b 100644
+--- a/src/gl/gl3raster.cpp
++++ b/src/gl/gl3raster.cpp
+@@ -259,6 +259,22 @@ rasterCreate(Raster *raster)
+ 
+ #define MEM_ALIGN(x, a) (((x) + ((a)-1)) & ~((a)-1))
+ 
++static inline uint32
++nextPow2(uint32 v)
++{
++	uint32 p = 1;
++	while (p < v) p <<= 1;
++	return p;
++}
++
++static inline uint32
++getCompressedRawSize(Raster *raster, Gl3Raster *natras)
++{
++	uint32 pw = nextPow2((uint32)raster->width);
++	uint32 ph = nextPow2((uint32)raster->height);
++	return (natras->internalFormat == GL_COMPRESSED_RGBA_S3TC_DXT5_EXT) ? (pw * ph) : ((pw * ph) / 2);
++}
++
+ uint8*
+ rasterLock(Raster *raster, int32 level, int32 lockMode)
+ {
+@@ -272,8 +288,16 @@ rasterLock(Raster *raster, int32 level, int32 lockMode)
+ 	case Raster::NORMAL:
+ 	case Raster::TEXTURE:
+ 	case Raster::CAMERATEXTURE:
+-		px = (uint8*)rwMalloc(raster->stride*raster->height, MEMDUR_EVENT | ID_DRIVER);
+-		memset(px, 0, raster->stride*raster->height);
++	{
++		uint32 allocSize = raster->stride * raster->height;
++#ifndef PSP2_NO_DXT_TEXTURES
++		if (raster->width >= 4 && raster->height >= 4) {
++			uint32 rawSize = getCompressedRawSize(raster, natras);
++			if (rawSize > allocSize) allocSize = rawSize;
++		}
++#endif
++		px = (uint8*)rwMalloc(allocSize, MEMDUR_EVENT | ID_DRIVER);
++		memset(px, 0, allocSize);
+ 		assert(raster->pixels == nil);
+ 		raster->pixels = px;
+ 
+@@ -296,13 +320,14 @@ rasterLock(Raster *raster, int32 level, int32 lockMode)
+ 					p += internal_stride;
+ 					y++;
+ 				}	
+-			} else memcpy_neon(px, p, natras->hasAlpha ? (raster->width * raster->height) : (raster->width * raster->height / 2));
++			} else memcpy_neon(px, p, getCompressedRawSize(raster, natras));
+ #endif
+ 			bindTexture(prev);
+ 		}
+ 
+ 		raster->privateFlags = lockMode;
+ 		break;
++	}
+ 
+ 	default:
+ 		assert(0 && "cannot lock this type of raster yet");
+@@ -327,7 +352,7 @@ rasterUnlock(Raster *raster, int32 level)
+ 		uint32 prev = bindTexture(natras->texid);
+ 		if (raster->privateFlags & Raster::LOCKRAW) {
+ 			void *p = vglGetTexDataPointer(GL_TEXTURE_2D);
+-			memcpy_neon(p, raster->pixels, natras->hasAlpha ? (raster->width * raster->height) : (raster->width * raster->height / 2));
++			memcpy_neon(p, raster->pixels, getCompressedRawSize(raster, natras));
+ 		} else {	
+ 			glTexImage2D(GL_TEXTURE_2D, level, natras->internalFormat,
+ 					raster->width, raster->height,
+@@ -572,7 +597,7 @@ getLevelSize(Raster *raster, int32 level)
+ #else
+ 	uint32 size;
+ 	if (raster->width < 4 || raster->height < 4) size = raster->stride * raster->height;
+-	else size = natras->hasAlpha ? (raster->width*raster->height) : (raster->width*raster->height / 2);
++	else size = getCompressedRawSize(raster, natras);
+ #endif
+ 	while(level--)
+ 		size /= 4;
+diff --git a/src/gl/gl3render.cpp b/src/gl/gl3render.cpp
+index 8a5c52a..ffbc2a6 100644
+--- a/src/gl/gl3render.cpp
++++ b/src/gl/gl3render.cpp
+@@ -25,7 +25,7 @@ drawInst_simple(InstanceDataHeader *header, InstanceData *inst)
+ {
+ 	vglIndexPointerMapped((uint8_t*)header->indexBuffer + inst->offset);
+ 	vglVertexAttribPointerMapped(0, header->vertexBuffer);
+-	vglDrawObjects(header->primType, inst->numIndex, GL_FALSE);
++	vglDrawObjects(header->primType, inst->numIndex);
+ }
+ 
+ // Emulate PS2 GS alpha test FB_ONLY case: failed alpha writes to frame- but not to depth buffer
+diff --git a/src/gl/gl3shader.cpp b/src/gl/gl3shader.cpp
+index b095284..5f96b52 100644
+--- a/src/gl/gl3shader.cpp
++++ b/src/gl/gl3shader.cpp
+@@ -138,7 +138,7 @@ compileshader(GLenum type, const char **src, GLuint *shader)
+ 	return 0;
+ #else
+ 	unsigned int size = *((unsigned int*)src[1]);
+-	glShaderBinary(1, (const uint32_t*)&shdr, 0, src[0], size - 1);
++	vglShaderGxpBinary(1, (const GLuint*)&shdr, src[0], size);
+ 	*shader = shdr;
+ 	return 0;
+ #endif

@@ -13,6 +13,9 @@
 
 #ifdef __SWITCH__
 #include <switch.h>
+#elif defined PSP2
+#include <vitasdk.h>
+#include "psp2_compat.h"
 #endif
 
 #include <stdint.h>

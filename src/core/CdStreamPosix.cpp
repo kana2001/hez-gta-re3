@@ -7,11 +7,15 @@
 #include <sys/types.h>
 #include <unistd.h>
 #include <sys/time.h>
+#ifndef PSP2
 #include <sys/statvfs.h>
+#endif
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
+#ifndef PSP2
 #include <sys/resource.h>
+#endif
 #include <stdarg.h>
 #include <limits.h>
 
@@ -31,6 +35,10 @@ bool flushStream[MAX_CDCHANNELS];
 #endif
 
 #ifdef USE_UNNAMED_SEM
+
+#ifndef SEM_FAILED
+#define SEM_FAILED ((sem_t *)0)
+#endif
 
 #define RE3_SEM_OPEN(name, ...) re3_sem_open()
 sem_t*
@@ -211,6 +219,7 @@ CdStreamInitThread(void)
 void
 CdStreamInit(int32 numChannels)
 {
+#ifndef PSP2
 	struct statvfs fsInfo;
 
 	if((statvfs("models/gta3.img", &fsInfo)) < 0)
@@ -219,6 +228,7 @@ CdStreamInit(int32 numChannels)
 		ASSERT(0);
 		return;
 	}
+#endif
 #ifdef __linux__
 	_gdwCdStreamFlags = O_RDONLY | O_NOATIME;
 #else
@@ -232,7 +242,11 @@ CdStreamInit(int32 numChannels)
 		debug("Using no buffered loading for streaming\n");
 	}
 */
+#ifdef PSP2
+	void *pBuffer = (void *)RwMallocAlign(CDSTREAM_SECTOR_SIZE, CDSTREAM_SECTOR_SIZE);
+#else
 	void *pBuffer = (void *)RwMallocAlign(CDSTREAM_SECTOR_SIZE, (RwUInt32)fsInfo.f_bsize);
+#endif
 	ASSERT( pBuffer != nil );
 
 	gNumImages = 0;

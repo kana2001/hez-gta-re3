@@ -141,10 +141,17 @@ void CTimer::Update(void)
 		logicalFrameTime -= LOGICAL_FRAME_MS;
 		m_LogicalFramesPassed++;
 	}
+#ifdef PSP2
+	if(m_LogicalFramesPassed > 1){
+		m_LogicalFramesPassed = 1;
+		logicalFrameTime = 0.0;
+	}
+#else
 	if(m_LogicalFramesPassed > MAX_LOGICAL_FRAMES_PER_UPDATE){
 		m_LogicalFramesPassed = MAX_LOGICAL_FRAMES_PER_UPDATE;
 		logicalFrameTime = 0.0;
 	}
+#endif
 	ms_fLogicalFrameFraction = (float)(logicalFrameTime / LOGICAL_FRAME_MS);
 	ms_fRenderFrameLength = (float)(updInMs / LOGICAL_FRAME_MS);
 	m_RenderFrameCounter++;

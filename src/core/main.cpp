@@ -1782,11 +1782,18 @@ Idle(void *arg)
 	// The count is taken once, loading in the middle of a frame calls CTimer::Update()
 	{
 		uint32 logicalFrames = CTimer::GetLogicalFramesPassed();
-		RestoreMovingEntities();
+#ifdef PSP2
+		bool doInterp = (CMenuManager::m_PrefsSmoothAnims != 0) && (CMenuManager::GetFrameLimit() != LOGICAL_FRAME_RATE);
+#else
+		bool doInterp = true;
+#endif
+		if(doInterp)
+			RestoreMovingEntities();
 		for(uint32 i = 0; i < logicalFrames; i++){
 			CTimer::UpdateLogicalFrame();
 			CCamera::ApplyPlayerTeleport();
-			SnapshotMovingEntities();
+			if(doInterp)
+				SnapshotMovingEntities();
 			CPointLights::InitPerLogicalFrame();
 			CGame::Process();
 			TheCamera.UpdateAverageSpeed();
@@ -1794,7 +1801,8 @@ Idle(void *arg)
 			DMAudio.Service();
 		}
 		CTimer::SetTimeStepForRender();
-		InterpolateMovingEntities();
+		if(doInterp)
+			InterpolateMovingEntities();
 	}
 
 	// with the menu up the game is paused, so the pads and the menu run once per rendered

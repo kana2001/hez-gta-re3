@@ -1,0 +1,20 @@
+diff --git a/source/custom_shaders.c b/source/custom_shaders.c
+index 82fa015..a5659a7 100644
+--- a/source/custom_shaders.c
++++ b/source/custom_shaders.c
+@@ -4111,6 +4111,7 @@ void vglVertexAttribPointerMapped(GLuint index, const GLvoid *pointer) {
+ 	THREAD_SAFE()
+ 
+ #ifdef ENABLE_LEGACY_PIPELINE
++	scene_reset();
+ 	// Setting vertex stream to passed index in sceGxm
+ 	sceGxmSetVertexStream(gxm_context, index, pointer);
+ #endif
+@@ -4197,6 +4198,7 @@ void vglShaderGxpBinary(GLsizei count, const GLuint *handles, const void *binary
+ 	// Grabbing passed shader
+ 	shader *s = shaders[handles[0] - 1];
+ 	
++	s->is_glsl = GL_FALSE;
+ 	s->size = length;
+ 	s->prog = (SceGxmProgram *)vglMalloc(s->size);
+ 	vgl_fast_memcpy((SceGxmProgram *)s->prog, binary, s->size);

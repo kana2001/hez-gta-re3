@@ -200,8 +200,13 @@ char CFileMgr::ms_dirName[128];
 void
 CFileMgr::Initialise(void)
 {
+#ifdef PSP2
+	chdir("ux0:data/gta3");
+	strcpy(ms_rootDirName, "ux0:data/gta3/");
+#else
 	_getcwd(ms_rootDirName, 128);
 	strcat(ms_rootDirName, "\\");
+#endif
 }
 
 void

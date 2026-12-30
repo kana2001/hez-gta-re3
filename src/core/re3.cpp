@@ -185,7 +185,11 @@ CustomFrontendOptionsPopulate(void)
 #define MINI_CASE_SENSITIVE
 #include "ini.h"
 
+#ifdef PSP2
+mINI::INIFile ini("ux0:data/gta3/re3.ini");
+#else
 mINI::INIFile ini("re3.ini");
+#endif
 mINI::INIStructure cfg;
 
 bool ReadIniIfExists(const char *cat, const char *key, uint32 *out)

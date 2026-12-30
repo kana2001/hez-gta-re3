@@ -299,12 +299,37 @@ RwTextureAddressMode RwTextureGetAddressingV(const RwTexture *texture);
 // TODO
 void _rwD3D8TexDictionaryEnableRasterFormatConversion(bool enable) { }
 
+#if defined(LIBRW) && defined(PSP2)
+static rw::Raster*
+ConvertTexRaster(rw::Raster *ras)
+{
+	if(ras == nil || ras->platform == rw::platform)
+		return ras;
+	if((ras->platform == PLATFORM_D3D8 && rw::platform == PLATFORM_D3D9) ||
+	   (ras->platform == PLATFORM_D3D9 && rw::platform == PLATFORM_D3D8))
+		return ras;
+
+	Image *img = ras->toImage();
+	ras->destroy();
+	img->unpalettize();
+	ras = Raster::createFromImage(img);
+	img->destroy();
+	return ras;
+}
+#endif
+
 // hack for reading native textures
 RwBool rwNativeTextureHackRead(RwStream *stream, RwTexture **tex, RwInt32 size)
 {
 	*tex = Texture::streamReadNative(stream);
 #ifdef LIBRW
-	(*tex)->raster = rw::Raster::convertTexToCurrentPlatform((*tex)->raster);
+	if (*tex && (*tex)->raster) {
+#ifdef PSP2
+		(*tex)->raster = ConvertTexRaster((*tex)->raster);
+#else
+		(*tex)->raster = rw::Raster::convertTexToCurrentPlatform((*tex)->raster);
+#endif
+	}
 #endif
 	return *tex != nil;
 }
@@ -550,6 +575,12 @@ static void *reallocWrap(void *p, size_t sz, uint32 hint) { return real_realloc(
 
 // WARNING: unused parameters
 RwBool RwEngineInit(RwMemoryFunctions *memFuncs, RwUInt32 initFlags, RwUInt32 resArenaSize) {
+#ifdef PSP2
+	(void)memFuncs;
+	(void)initFlags;
+	(void)resArenaSize;
+	Engine::init();
+#else
 	if(memFuncs){
 		real_malloc = memFuncs->rwmalloc;
 		real_realloc = memFuncs->rwrealloc;
@@ -560,6 +591,7 @@ RwBool RwEngineInit(RwMemoryFunctions *memFuncs, RwUInt32 initFlags, RwUInt32 re
 	}else{
 		Engine::init(nil);
 	}
+#endif
 	return true;
 }
 // TODO: this is platform dependent
@@ -601,8 +633,13 @@ void RwD3D8EngineSetRefreshRate(RwUInt32 refreshRate) {}
 RwBool RwD3D8DeviceSupportsDXTTexture(void) { return true; }
 
 
+#ifdef PSP2
+void RwD3D8EngineSetMultiSamplingLevels(RwUInt32 level) { (void)level; }
+RwUInt32 RwD3D8EngineGetMaxMultiSamplingLevels(void) { return 1; }
+#else
 void RwD3D8EngineSetMultiSamplingLevels(RwUInt32 level) { Engine::setMultiSamplingLevels(level); }
 RwUInt32 RwD3D8EngineGetMaxMultiSamplingLevels(void) { return Engine::getMaxMultiSamplingLevels(); }
+#endif
 
 
 RpMaterial *RpMaterialCreate(void) { return Material::create(); }
@@ -1004,7 +1041,14 @@ RwBool       RtCharsetDestroy(RtCharset * charSet) { charSet->destroy(); return 
 
 #include <rpanisot.h>
 
+#ifdef PSP2
+RwInt8      RpAnisotGetMaxSupportedMaxAnisotropy(void) { return 1; }
+RwTexture    *RpAnisotTextureSetMaxAnisotropy(RwTexture *tex, RwInt8 val) { (void)val; return tex; }
+RwInt8       RpAnisotTextureGetMaxAnisotropy(RwTexture *tex) { (void)tex; return 1; }
+RwBool       RpAnisotPluginAttach(void) { return true; }
+#else
 RwInt8      RpAnisotGetMaxSupportedMaxAnisotropy(void) { return rw::getMaxSupportedMaxAnisotropy(); }
 RwTexture    *RpAnisotTextureSetMaxAnisotropy(RwTexture *tex, RwInt8 val) { tex->setMaxAnisotropy(val); return tex; }
 RwInt8       RpAnisotTextureGetMaxAnisotropy(RwTexture *tex) { return tex->getMaxAnisotropy(); }
 RwBool       RpAnisotPluginAttach(void) { rw::registerAnisotropyPlugin(); return true; }
+#endif

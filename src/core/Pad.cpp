@@ -600,7 +600,7 @@ void CPad::UpdateMouse()
 		PCTempMouseControllerState.WHEELUP = 1;
 	else if ( state.lZ < 0 )
 		PCTempMouseControllerState.WHEELDN = 1;
-#else
+#elif !defined(PSP2)
 	if ( !PSGLOBAL(cursorIsInWindow) )
 		return;
 
@@ -625,6 +625,8 @@ void CPad::UpdateMouse()
 	PSGLOBAL(lastMousePos.x) = xpos;
 	PSGLOBAL(lastMousePos.y) = ypos;
 	PSGLOBAL(mouseWheel) = 0.0f;
+#else
+	return;
 #endif
 
 	MouseXThisFrame = x;

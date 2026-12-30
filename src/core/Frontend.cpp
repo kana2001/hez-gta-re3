@@ -143,12 +143,18 @@ int8 CMenuManager::m_nDisplayMSAALevel = 0;
 #endif
 
 #ifdef NO_ISLAND_LOADING
+#ifdef PSP2
+int8 CMenuManager::m_PrefsIslandLoading = ISLAND_LOADING_LOW;
+#else
 int8 CMenuManager::m_PrefsIslandLoading = ISLAND_LOADING_HIGH;
+#endif
 #endif
 
 #ifdef GAMEPAD_MENU
 #ifdef __SWITCH__
 int8 CMenuManager::m_PrefsControllerType = CONTROLLER_NINTENDO_SWITCH;
+#elif defined PSP2
+int8 CMenuManager::m_PrefsControllerType = CONTROLLER_DUALSHOCK4;
 #else
 int8 CMenuManager::m_PrefsControllerType = CONTROLLER_XBOXONE;
 #endif
@@ -157,10 +163,18 @@ int8 CMenuManager::m_PrefsControllerType = CONTROLLER_XBOXONE;
 int32 CMenuManager::OS_Language = LANG_ENGLISH;
 int8 CMenuManager::m_PrefsUseVibration;
 int8 CMenuManager::m_DisplayControllerOnFoot;
+#if defined(PSP2)
+int8 CMenuManager::m_PrefsVsync = 0;
+int8 CMenuManager::m_PrefsVsyncDisp = 0;
+int8 CMenuManager::m_PrefsFrameLimiter = 1;
+int8 CMenuManager::m_PrefsSmoothAnims = 0;
+static bool sVitaMenuEntered = false;
+#else
 int8 CMenuManager::m_PrefsVsync = 1;
 int8 CMenuManager::m_PrefsVsyncDisp = 1;
 int8 CMenuManager::m_PrefsFrameLimiter = 0;
 int8 CMenuManager::m_PrefsSmoothAnims = 1;
+#endif
 
 // index of m_PrefsFrameLimiter, 0 is no limit
 const int32 frameLimits[] = { 0, 30, 60, 75, 90, 120, 144, 165, 240 };
@@ -177,7 +191,11 @@ CMenuManager::GetFrameLimit(void)
 }
 int8 CMenuManager::m_PrefsShowSubtitles = 1;
 int8 CMenuManager::m_PrefsSpeakers;
+#if defined(PSP2)
+int32 CMenuManager::m_ControlMethod = CONTROL_ENHANCED;
+#else
 int32 CMenuManager::m_ControlMethod;
+#endif
 int8 CMenuManager::m_PrefsDMA = 1;
 int32 CMenuManager::m_PrefsLanguage;
 uint8 CMenuManager::m_PrefsStereoMono; // unused except restore settings
@@ -196,7 +214,11 @@ int8 CMenuManager::m_PrefsUseWideScreen;
 
 int8 CMenuManager::m_PrefsRadioStation;
 int32 CMenuManager::m_PrefsBrightness = 256;
+#ifdef PSP2
+float CMenuManager::m_PrefsLOD = 1.0f;
+#else
 float CMenuManager::m_PrefsLOD = CRenderer::ms_lodDistScale;
+#endif
 int8 CMenuManager::m_bFrontEnd_ReloadObrTxtGxt;
 int32 CMenuManager::m_PrefsMusicVolume = 102;
 int32 CMenuManager::m_PrefsSfxVolume = 102;
@@ -882,7 +904,7 @@ CMenuManager::CentreMousePointer()
 		Point.y = SCREEN_HEIGHT / 2;
 		ClientToScreen(PSGLOBAL(window), &Point);
 		SetCursorPos(Point.x, Point.y);
-#elif defined RW_GL3
+#elif defined(RW_GL3) && !defined(PSP2)
 		glfwSetCursorPos(PSGLOBAL(window), SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2);
 #endif
 
@@ -1132,7 +1154,9 @@ CMenuManager::DoSettingsBeforeStartingAGame()
 	m_bWantToRestart = true;
 
 	ShutdownJustMenu();
+#ifndef PSP2
 	UnloadTextures();
+#endif
 	DMAudio.SetEffectsFadeVol(0);
 	DMAudio.SetMusicFadeVol(0);
 	DMAudio.ResetTimers(CTimer::GetTimeInMilliseconds());
@@ -3689,8 +3713,22 @@ CMenuManager::InitialiseChangedLanguageSettings()
 void
 CMenuManager::LoadAllTextures()
 {
+#ifdef PSP2
+	if (m_bSpritesLoaded) {
+		if (!sVitaMenuEntered) {
+			sVitaMenuEntered = true;
+			DMAudio.ChangeMusicMode(MUSICMODE_FRONTEND);
+			DMAudio.PlayFrontEndSound(SOUND_FRONTEND_MENU_STARTING, 0);
+			m_nCurrOption = 0;
+			m_PrefsRadioStation = DMAudio.GetRadioInCar();
+		}
+		return;
+	}
+	sVitaMenuEntered = true;
+#else
 	if (m_bSpritesLoaded)
 		return;
+#endif
 
 	CentreMousePointer();
 	DMAudio.ChangeMusicMode(MUSICMODE_FRONTEND);
@@ -4418,7 +4456,11 @@ CMenuManager::Process(void)
 		}
 
 	} else {
+#ifdef PSP2
+		sVitaMenuEntered = false;
+#else
 		UnloadTextures();
+#endif
 		m_bRenderGameInMenu = false;
 		// byte_5F33E4 = 1;	// unused
 		ChangeScreen(MENUPAGE_NONE, 0, false, false);
@@ -5790,11 +5832,14 @@ void
 CMenuManager::ShutdownJustMenu()
 {
 	// In case we're windowed, keep mouse centered while in game. Done in main.cpp in other conditions.
-#if defined(RW_GL3) && defined(IMPROVED_VIDEOMODE)
+#if defined(RW_GL3) && defined(IMPROVED_VIDEOMODE) && !defined(PSP2)
 	glfwSetInputMode(PSGLOBAL(window), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 #endif
 	m_bMenuActive = false;
 	m_bSaveMenuFromPause = false;
+#ifdef PSP2
+	sVitaMenuEntered = false;
+#endif
 	CTimer::EndUserPause();
 }
 
@@ -5908,7 +5953,7 @@ CMenuManager::SwitchMenuOnAndOff()
 		m_bMenuStateChanged = true;
 		
 		// In case we're windowed, keep mouse centered while in game. Done in main.cpp in other conditions.
-#if defined(RW_GL3) && defined(IMPROVED_VIDEOMODE)
+#if defined(RW_GL3) && defined(IMPROVED_VIDEOMODE) && !defined(PSP2)
 		glfwSetInputMode(PSGLOBAL(window), GLFW_CURSOR, m_bMenuActive && m_nPrefsWindowed ? GLFW_CURSOR_HIDDEN : GLFW_CURSOR_DISABLED);
 #endif
 	}
@@ -5920,6 +5965,9 @@ CMenuManager::SwitchMenuOnAndOff()
 void
 CMenuManager::UnloadTextures()
 {
+#ifdef PSP2
+	sVitaMenuEntered = false;
+#endif
 	if (!m_bSpritesLoaded)
 		return;
 

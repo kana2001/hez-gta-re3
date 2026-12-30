@@ -27,6 +27,9 @@
 #endif
 
 #include "common.h"
+#ifdef PSP2
+#undef MULTITHREADED_AUDIO
+#endif
 #include "crossplatform.h"
 
 #include "sampman.h"
@@ -83,8 +86,13 @@ struct
 int defaultProvider;
 
 
+#ifdef PSP2
+char SampleBankDescFilename[] = "ux0:data/gta3/audio/sfx.SDT";
+char SampleBankDataFilename[] = "ux0:data/gta3/audio/sfx.RAW";
+#else
 char SampleBankDescFilename[] = "audio/sfx.SDT";
 char SampleBankDataFilename[] = "audio/sfx.RAW";
+#endif
 
 FILE *fpSampleDescHandle;
 #ifdef OPUS_SFX
@@ -254,7 +262,7 @@ set_new_provider(int index)
 		usingEAX = 0;
 		usingEAX3 = 0;
 		_usingEFX = false;
-		
+#if !defined(__SWITCH__) && !defined(PSP2)
 		if ( !strcmp(&providers[index].name[strlen(providers[index].name) - strlen(" EAX3")], " EAX3") 
 				&& alcIsExtensionPresent(ALDevice, (ALCchar*)ALC_EXT_EFX_NAME) )
 		{
@@ -282,6 +290,7 @@ set_new_provider(int index)
 			alAuxiliaryEffectSloti(ALEffectSlot, AL_EFFECTSLOT_EFFECT, ALEffect);
 			EAX_SetAll(&EAX30_ORIGINAL_PRESETS[EAX_ENVIRONMENT_CAVE]);
 		}
+#endif
 		
 		//SampleManager.SetSpeakerConfig(speaker_type);
 
@@ -314,9 +323,13 @@ GetStreamedSampleRate(uint32 track)
 }
 
 #define MAX_STREAMED_PATHS (3)
-#define STREAMED_PATH_LENGTH (64)
+#define STREAMED_PATH_LENGTH (128)
 #define STREAMED_PATH_LIST_LENGTH (MAX_STREAMED_PATHS * (STREAMED_PATH_LENGTH + 8))
+#ifdef PSP2
+#define STREAM_CACHE_PATH "ux0:data/gta3/audio/sound.cache"
+#else
 #define STREAM_CACHE_PATH "audio\\sound.cache"
+#endif
 
 typedef char tStreamedPath[STREAMED_PATH_LENGTH];
 
@@ -327,6 +340,15 @@ static int32
 GetStreamedPaths(uint32 nFile, tStreamedPath *paths)
 {
 	int32 count = 0;
+#ifdef PSP2
+#ifdef PS2_AUDIO_PATHS
+	snprintf(paths[count++], STREAMED_PATH_LENGTH, "ux0:data/gta3/%s", PS2StreamedNameTable[nFile]);
+
+	snprintf(paths[count], STREAMED_PATH_LENGTH, "ux0:data/gta3/%s", StreamedNameTable[nFile]);
+	strcpy(strrchr(paths[count++], '.') + 1, VB_EXTENSION);
+#endif
+	snprintf(paths[count++], STREAMED_PATH_LENGTH, "ux0:data/gta3/%s", StreamedNameTable[nFile]);
+#else
 #ifdef PS2_AUDIO_PATHS
 	strcpy(paths[count++], PS2StreamedNameTable[nFile]);
 
@@ -335,6 +357,7 @@ GetStreamedPaths(uint32 nFile, tStreamedPath *paths)
 	strcpy(strrchr(paths[count++], '.') + 1, VB_EXTENSION);
 #endif
 	strcpy(paths[count++], StreamedNameTable[nFile]);
+#endif
 	return count;
 }
 
@@ -556,6 +579,10 @@ _ResolveLink(char const *path, char *out)
 		psl->Release();
 	}
 	
+	return FALSE;
+#elif defined(PSP2)
+	(void)path;
+	(void)out;
 	return FALSE;
 #else
 	struct stat sb;
@@ -979,12 +1006,14 @@ cSampleManager::Initialise(void)
 		
 		alDistanceModel(AL_INVERSE_DISTANCE_CLAMPED);
 		
+#if !defined(__SWITCH__) && !defined(PSP2)
 		if ( alcIsExtensionPresent(ALDevice, (ALCchar*)ALC_EXT_EFX_NAME) )
 		{
 			_effectsSupported = providers[index].bSupportsFx;
 			alGenAuxiliaryEffectSlots(1, &ALEffectSlot);
 			alGenEffects(1, &ALEffect);
 		}
+#endif
 
 		alGenSources(MAX_STREAMS*2, ALStreamSources[0]);
 		for ( int32 i = 0; i < MAX_STREAMS; i++ )

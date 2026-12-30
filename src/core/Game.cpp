@@ -245,6 +245,7 @@ CGame::InitialiseRenderWare(void)
 #endif
 
 #ifdef LIBRW
+#ifndef PSP2
 #ifdef PS2_MATFX
 	rw::MatFX::envMapApplyLight = true;
 	rw::MatFX::envMapUseMatColor = true;
@@ -256,6 +257,7 @@ CGame::InitialiseRenderWare(void)
 #endif
 	rw::RGBA envcol = { 128, 128, 128, 255 };
 	rw::MatFX::envMapColor = envcol;
+#endif
 #else
 #ifdef PS2_MATFX
 	ReplaceMatFxCallback();
@@ -853,7 +855,9 @@ void CGame::ShutDownForRestart(void)
 	CStreaming::RemoveAllUnusedModels();
 	CStreaming::ms_disableStreaming = false;
 	CRadar::RemoveRadarSections();
+#ifndef PSP2
 	FrontEndMenuManager.UnloadTextures();
+#endif
 	CParticleObject::RemoveAllParticleObjects();
 #if GTA_VERSION >= GTA3_PS2_160
 	CPedType::Shutdown();

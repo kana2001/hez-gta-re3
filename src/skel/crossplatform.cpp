@@ -27,13 +27,21 @@ void GetLocalTime_CP(SYSTEMTIME *out) {
 #ifndef _WIN32
 HANDLE FindFirstFile(const char* pathname, WIN32_FIND_DATA* firstfile) {
 	char pathCopy[MAX_PATH];
+#ifdef PSP2
+	if (strchr(pathname, ':') == NULL)
+		snprintf(pathCopy, sizeof(pathCopy), "ux0:data/gta3/%s", pathname);
+	else
+		strncpy(pathCopy, pathname, sizeof(pathCopy) - 1);
+	pathCopy[sizeof(pathCopy) - 1] = '\0';
+#else
 	strcpy(pathCopy, pathname);
+#endif
 
 	char *folder = strtok(pathCopy, "*");
 	char *extension = strtok(NULL, "*");
 
 	// because I remember like strtok might not return NULL for last delimiter
-	if (extension && extension - folder == strlen(pathname))
+	if (extension && extension - folder == strlen(pathCopy))
 		extension = nil;
 	
 	// Case-sensitivity and backslashes...
@@ -67,6 +75,16 @@ bool FindNextFile(HANDLE d, WIN32_FIND_DATA* finddata) {
 	int extensionLen = strlen(finddata->extension);
 	while ((file = readdir((DIR*)d)) != NULL) {
 
+#ifdef PSP2
+		if (extensionLen == 0 || (strlen(file->d_name) >= (size_t)extensionLen &&
+			strncasecmp(&file->d_name[strlen(file->d_name) - extensionLen], finddata->extension, extensionLen) == 0)) {
+			snprintf(path, sizeof(path), "%s/%s", finddata->folder, file->d_name);
+			stat(path, &fileStats);
+			strncpy(finddata->cFileName, file->d_name, sizeof(finddata->cFileName));
+			finddata->ftLastWriteTime = fileStats.st_mtime;
+			return true;
+		}
+#else
 		// We only want "DT_REG"ular Files, but reportedly some FS and OSes gives DT_UNKNOWN as type.
 		if ((file->d_type == DT_UNKNOWN || file->d_type == DT_REG || file->d_type == DT_LNK) &&
 			(extensionLen == 0 || strncasecmp(&file->d_name[strlen(file->d_name) - extensionLen], finddata->extension, extensionLen) == 0)) {
@@ -78,6 +96,7 @@ bool FindNextFile(HANDLE d, WIN32_FIND_DATA* finddata) {
 			finddata->ftLastWriteTime = fileStats.st_mtime;
 			return true;
 		}
+#endif
 	}
 	return false;
 }
@@ -91,7 +110,11 @@ void GetDateFormat(int unused1, int unused2, SYSTEMTIME* in, int unused3, char* 
 	linuxTime.tm_hour = in->wHour;
 	linuxTime.tm_min = in->wMinute;
 	linuxTime.tm_sec = in->wSecond;
+#ifdef PSP2
+	strftime(out, size, "%d %b %Y", &linuxTime);
+#else
 	strftime(out, size, nl_langinfo(D_FMT), &linuxTime);
+#endif
 }
 
 void FileTimeToSystemTime(time_t* writeTime, SYSTEMTIME* out) {
@@ -182,6 +205,40 @@ int _caserename(const char *old_filename, const char *new_filename)
 // Returned string should freed manually (if exists)
 char* casepath(char const* path, bool checkPathFirst)
 {
+#ifdef PSP2
+	if (!path)
+		return nil;
+	char data_path[512];
+	getcwd(data_path, sizeof(data_path));
+	size_t l = strlen(path);
+	char* out = (char*)malloc(l + strlen(data_path) + 8);
+	if (!out)
+		return nil;
+	if (strchr(path, ':') != NULL) {
+		strcpy(out, path);
+	} else {
+		while (*path == '/' || *path == '\\')
+			path++;
+		sprintf(out, "%s/%s", data_path, path);
+	}
+	for (char *s = out; *s; s++) {
+		if (*s == '\\')
+			*s = '/';
+	}
+	// collapse duplicate slashes and trim trailing slashes/spaces
+	char *dst = out;
+	for (char *src = out; *src; src++) {
+		if (*src == '/' && dst > out && dst[-1] == '/')
+			continue;
+		*dst++ = *src;
+	}
+	*dst = '\0';
+	size_t olen = strlen(out);
+	while (olen > 0 && (out[olen - 1] == '/' || out[olen - 1] == ' ')) {
+		out[--olen] = '\0';
+	}
+	return out;
+#else
     if (checkPathFirst && access(path, F_OK) != -1) {
         // File path is correct
         return nil;
@@ -291,6 +348,7 @@ char* casepath(char const* path, bool checkPathFirst)
         printf("\n\ncasepath: Corrected path length is longer then original+2:\n\tOriginal: %s (%zu chars)\n\tCorrected: %s (%zu chars)\n\n", path, l, out, rl);
     }
     return out;
+#endif
 }
 #endif
 

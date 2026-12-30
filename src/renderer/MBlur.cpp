@@ -39,7 +39,11 @@ CMBlur::MotionBlurOpen(RwCamera *cam)
 	if (pFrontBuffer)
 		return TRUE;
 	
+#ifdef PSP2
+	BlurOn = false;
+#else
 	BlurOn = true;
+#endif
 	
 	rect.w = RwRasterGetWidth(RwCameraGetRaster(cam));
 	rect.h = RwRasterGetHeight(RwCameraGetRaster(cam));

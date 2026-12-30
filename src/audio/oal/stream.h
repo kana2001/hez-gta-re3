@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PSP2
+#undef MULTITHREADED_AUDIO
+#endif
 
 #ifdef AUDIO_OAL
 #include <AL/al.h>

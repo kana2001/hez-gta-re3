@@ -107,12 +107,14 @@ RsInputDeviceAttach(RsInputDeviceType inputDevice,
 {
 	switch (inputDevice)
 	{
+#if !defined(__SWITCH__) && !defined(PSP2)
 		case rsKEYBOARD:
 			{
 				RsGlobal.keyboard.inputEventHandler = inputEventHandler;
 				RsGlobal.keyboard.used = TRUE;
 				break;
 			}
+#endif
 		case rsMOUSE:
 			{
 				RsGlobal.mouse.inputEventHandler = inputEventHandler;

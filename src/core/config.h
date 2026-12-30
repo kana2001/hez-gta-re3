@@ -308,7 +308,7 @@ enum Config {
 #define DISABLE_VSYNC_ON_TEXTURE_CONVERSION // make texture conversion work faster by disabling vsync
 #define ANISOTROPIC_FILTERING	// set all textures to max anisotropic filtering
 //#define USE_TEXTURE_POOL
-#ifdef LIBRW
+#if defined(LIBRW) && !defined(PSP2)
 #define EXTENDED_COLOURFILTER		// more options for colour filter (replaces mblur)
 #define EXTENDED_PIPELINES		// custom render pipelines (includes Neo)
 #define SCREEN_DROPLETS			// neo water droplets
@@ -454,13 +454,16 @@ enum Config {
 #endif
 
 // Streaming
-#if !defined(_WIN32) && !defined(__SWITCH__)
+#if !defined(_WIN32) && !defined(__SWITCH__) && !defined(PSP2)
 	//#define ONE_THREAD_PER_CHANNEL // Don't use if you're not on SSD/Flash - also not utilized too much right now(see commented LoadAllRequestedModels in Streaming.cpp)
 	#define FLUSHABLE_STREAMING // Make it possible to interrupt reading when processing file isn't needed anymore.
 #endif
 #define BIG_IMG // Not complete - allows to read larger img files
 
-//#define SQUEEZE_PERFORMANCE
+#ifdef PSP2
+#define SQUEEZE_PERFORMANCE
+#undef AUDIO_REFLECTIONS
+#endif
 #ifdef SQUEEZE_PERFORMANCE
 	#undef PS2_ALPHA_TEST
 	#undef NO_ISLAND_LOADING
@@ -479,6 +482,11 @@ enum Config {
 
 #ifdef GTA_HANDHELD
 	#define IGNORE_MOUSE_KEYBOARD // ignore mouse & keyboard input
+#endif
+#ifdef PSP2
+	#undef MULTISAMPLING
+	#undef USE_DEBUG_SCRIPT_LOADER
+	#undef ANISOTROPIC_FILTERING
 #endif
 
 // Named semaphores are shared by every process that opens the name, so a second running game

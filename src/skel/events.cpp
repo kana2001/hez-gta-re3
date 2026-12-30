@@ -822,7 +822,9 @@ RwBool
 AttachInputDevices(void)
 {
 #ifndef IGNORE_MOUSE_KEYBOARD
+#if !defined(__SWITCH__) && !defined(PSP2)
 	RsInputDeviceAttach(rsKEYBOARD, KeyboardHandler);
+#endif
 #endif
 
 	RsInputDeviceAttach(rsPAD, PadHandler);

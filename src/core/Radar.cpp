@@ -94,7 +94,7 @@ CreateMarkerSprite(CSprite2d &sprite, const char *const pattern[16], RwUInt32 pr
 	RwRaster *raster = RwRasterCreate(16, 16, 0, rwRASTERTYPETEXTURE | rwRASTERFORMAT8888);
 	if (!raster)
 		return;
-	RwUInt32 *pixels = (RwUInt32 *)RwRasterLock(raster, 0, rwRASTERLOCKWRITE);
+	RwUInt32 *pixels = (RwUInt32 *)RwRasterLock(raster, 0, rwRASTERLOCKWRITE | rwRASTERLOCKNOFETCH);
 	if (!pixels) {
 		RwRasterDestroy(raster);
 		return;
@@ -1360,7 +1360,7 @@ CRadar::LoadTextures()
 
 		RwRaster *raster = RwRasterCreate(16, 16, 0, rwRASTERTYPETEXTURE | rwRASTERFORMAT8888);
 
-		RwUInt32 *pixels = (RwUInt32 *)RwRasterLock(raster, 0, rwRASTERLOCKWRITE);
+		RwUInt32 *pixels = (RwUInt32 *)RwRasterLock(raster, 0, rwRASTERLOCKWRITE | rwRASTERLOCKNOFETCH);
 		for(int x = 0; x < 16; x++)
 			for(int y = 0; y < 16; y++)
 			{

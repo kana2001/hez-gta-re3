@@ -19,7 +19,11 @@ C_PcSave PcSaveHelper;
 void
 C_PcSave::SetSaveDirectory(const char *path)
 {
+#ifdef _WIN32
 	sprintf(DefaultPCSaveFileName, "%s\\%s", path, "GTA3sf");
+#else
+	sprintf(DefaultPCSaveFileName, "%s/%s", path, "GTA3sf");
+#endif
 }
 
 bool

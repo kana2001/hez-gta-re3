@@ -1,4 +1,7 @@
 #include "common.h"
+#ifdef PSP2
+#undef MULTITHREADED_AUDIO
+#endif
 
 #ifdef AUDIO_OAL
 
