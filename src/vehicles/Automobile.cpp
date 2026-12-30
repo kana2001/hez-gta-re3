@@ -47,6 +47,9 @@
 #include "Wanted.h"
 #include "SaveBuf.h"
 #include "startoptions.h"
+#ifdef PSP2
+#include "Frontend.h"
+#endif
 
 bool bAllCarCheat;	// unused
 
@@ -1504,11 +1507,21 @@ CAutomobile::PreRender(void)
 
 	// the doors move once per logical frame, draw them between where they were and where
 	// they are. StoreDoorAngles puts them right again before anything reads them
+#ifdef PSP2
+	bool interpDoors = (CMenuManager::m_PrefsSmoothAnims != 0) && (CMenuManager::GetFrameLimit() != LOGICAL_FRAME_RATE);
+#endif
 	for(i = 0; i < ARRAY_SIZE(doorNodes); i++){
 		CDoor &d = Doors[doorNodes[i].door];
-		if(m_aCarNodes[doorNodes[i].component] && d.m_fAngle != d.m_fPrevAngle)
+		if(m_aCarNodes[doorNodes[i].component] && d.m_fAngle != d.m_fPrevAngle){
+#ifdef PSP2
+			if(!interpDoors){
+				SetDoorRotation(doorNodes[i].component, doorNodes[i].door, d.m_fAngle);
+				d.m_fPrevAngle = d.m_fAngle;
+			}else
+#endif
 			SetDoorRotation(doorNodes[i].component, doorNodes[i].door,
 				d.m_fPrevAngle + (d.m_fAngle - d.m_fPrevAngle)*CTimer::GetLogicalFrameFraction());
+		}
 	}
 
 	if(GetModelIndex() == MI_RCBANDIT){
